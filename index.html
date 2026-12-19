@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
@@ -70,7 +70,6 @@
         linear-gradient(160deg, var(--bg-1) 0%, var(--bg-0) 100%);
     }
 
-    /* Header */
     .bar {
       display: flex;
       align-items: center;
@@ -96,7 +95,7 @@
       cursor: pointer;
     }
 
-    /* Main bento: 2 columns filling 100% height */
+    /* Main bento: 2 columns aligned by upper and lower rows */
     .main {
       min-height: 0;
       display: grid;
@@ -107,7 +106,7 @@
       .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.25fr) auto; }
     }
 
-    .left {
+    .col-stack {
       min-height: 0;
       display: grid;
       grid-template-rows: minmax(0, 1.45fr) minmax(0, 1fr);
@@ -153,7 +152,6 @@
     .feels-pill small { font-size: 2vmin; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
     .feels-pill strong { font-size: 8.6vmin; font-weight: 750; color: var(--sky); line-height: 1; margin-top: 0.4vmin; }
 
-    /* Humidity & Wind: full-height colored slabs */
     .env-row {
       min-height: 0;
       display: grid;
@@ -188,12 +186,12 @@
     .lvl-bad .env-val, .lvl-bad .env-sub { color: var(--bad); }
     .lvl-bad .env-dot { background: var(--bad); }
 
-    /* Right: 3 tall traffic-light capsules filling 100% height */
+    /* Right top: 3 traffic-light capsules aligned with hero */
     .signals {
       min-height: 0;
       display: grid;
       grid-template-rows: repeat(3, minmax(0, 1fr));
-      gap: 1.6vmin;
+      gap: 1.4vmin;
     }
     @media (orientation: portrait) {
       .signals { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -201,22 +199,22 @@
 
     .sig-card {
       min-height: 0;
-      border-radius: 24px;
+      border-radius: 22px;
       border: 1px solid var(--edge);
       background: var(--glass);
-      padding: 0 2.6vmin;
+      padding: 0 2.4vmin;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1.8vmin;
+      gap: 1.6vmin;
     }
-    .sig-k { font-size: 2.3vmin; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .sig-v { font-size: 5.8vmin; font-weight: 750; line-height: 1; margin-top: 0.4vmin; white-space: nowrap; }
+    .sig-k { font-size: 2.1vmin; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .sig-v { font-size: 5vmin; font-weight: 750; line-height: 1; margin-top: 0.3vmin; white-space: nowrap; }
     .sig-check {
-      width: 8.6vmin; height: 8.6vmin;
-      border-radius: 24px;
+      width: 7.4vmin; height: 7.4vmin;
+      border-radius: 20px;
       display: grid; place-items: center;
-      font-size: 4.8vmin; font-weight: 900;
+      font-size: 4.2vmin; font-weight: 900;
       color: var(--bg-0);
       flex-shrink: 0;
     }
@@ -233,7 +231,29 @@
     .s-bad .sig-v { color: var(--bad); }
     .s-bad .sig-check { background: var(--bad); }
 
-    /* Bottom dock: 3 strictly isolated day capsules */
+    /* Right bottom: battery & battery temp aligned with humidity & wind */
+    .dev-row {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.6vmin;
+    }
+    .dev-slab {
+      min-height: 0;
+      border-radius: 24px;
+      border: 1px solid var(--edge);
+      background: var(--glass);
+      padding: 2vmin 2.2vmin;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .dev-val { font-size: 9.2vmin; font-weight: 800; line-height: 0.92; letter-spacing: -0.04em; white-space: nowrap; }
+    .dev-sub { font-size: 2.3vmin; font-weight: 600; opacity: 0.9; }
+    .dev-slab.lvl-ok .dev-val, .dev-slab.lvl-ok .dev-sub { color: var(--ok); }
+    .dev-slab.lvl-warn .dev-val, .dev-slab.lvl-warn .dev-sub { color: var(--warn); }
+    .dev-slab.lvl-bad .dev-val, .dev-slab.lvl-bad .dev-sub { color: var(--bad); }
+
     .dock {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -271,7 +291,7 @@
     </header>
 
     <main class="main">
-      <section class="left">
+      <section class="col-stack">
         <div class="hero-surface">
           <div class="hero-left">
             <svg class="hero-ico" id="w-ico" viewBox="0 0 24 24"></svg>
@@ -304,27 +324,49 @@
         </div>
       </section>
 
-      <aside class="signals">
-        <div class="sig-card s-ok" id="sig-p">
-          <div>
-            <div class="sig-k">Давление</div>
-            <div class="sig-v">Норма</div>
+      <aside class="col-stack">
+        <div class="signals">
+          <div class="sig-card s-ok" id="sig-p">
+            <div>
+              <div class="sig-k">Давление</div>
+              <div class="sig-v">Норма</div>
+            </div>
+            <div class="sig-check">✓</div>
           </div>
-          <div class="sig-check">✓</div>
+          <div class="sig-card s-ok" id="sig-a">
+            <div>
+              <div class="sig-k">Воздух</div>
+              <div class="sig-v">Чисто</div>
+            </div>
+            <div class="sig-check">✓</div>
+          </div>
+          <div class="sig-card s-ok" id="sig-m">
+            <div>
+              <div class="sig-k">Вспышки</div>
+              <div class="sig-v">Тихо</div>
+            </div>
+            <div class="sig-check">✓</div>
+          </div>
         </div>
-        <div class="sig-card s-ok" id="sig-a">
-          <div>
-            <div class="sig-k">Воздух</div>
-            <div class="sig-v">Чисто</div>
+
+        <div class="dev-row">
+          <div class="dev-slab lvl-ok" id="slab-bat">
+            <div class="env-top">
+              <span class="env-tag">Батарея</span>
+              <span class="env-dot"></span>
+            </div>
+            <div class="dev-val" id="v-bat">--%</div>
+            <div class="dev-sub" id="s-bat">Нет данных</div>
           </div>
-          <div class="sig-check">✓</div>
-        </div>
-        <div class="sig-card s-ok" id="sig-m">
-          <div>
-            <div class="sig-k">Магнитка</div>
-            <div class="sig-v">Тихо</div>
+
+          <div class="dev-slab lvl-ok" id="slab-bt">
+            <div class="env-top">
+              <span class="env-tag">АКБ</span>
+              <span class="env-dot"></span>
+            </div>
+            <div class="dev-val" id="v-bt">--°</div>
+            <div class="dev-sub" id="s-bt">Нет данных</div>
           </div>
-          <div class="sig-check">✓</div>
         </div>
       </aside>
     </main>
@@ -354,6 +396,38 @@
       el.querySelector('.sig-check').textContent = lvl === 'ok' ? '✓' : (lvl === 'warn' ? '!' : '✕');
     }
 
+    function updateDeviceTelemetry() {
+      const ext = window.DASHBOARD_TELEMETRY || {};
+      const bat = typeof ext.batteryLevel === 'number' ? Math.round(ext.batteryLevel) : null;
+      const charging = typeof ext.charging === 'boolean' ? ext.charging : null;
+      const tempC = typeof ext.batteryTempC === 'number' ? ext.batteryTempC : null;
+
+      const batEl = document.getElementById('slab-bat');
+      if (bat !== null && !Number.isNaN(bat)) {
+        const lvl = (bat <= 15 || bat >= 98) ? 'bad' : ((bat <= 25 || bat >= 90) ? 'warn' : 'ok');
+        batEl.className = 'dev-slab lvl-' + lvl;
+        document.getElementById('v-bat').textContent = bat + '%';
+        document.getElementById('s-bat').textContent = charging === true ? 'Заряд' : (charging === false ? 'Разряд' : 'Норма');
+      } else {
+        batEl.className = 'dev-slab lvl-ok';
+        document.getElementById('v-bat').textContent = '--%';
+        document.getElementById('s-bat').textContent = 'Нет данных';
+      }
+
+      const btEl = document.getElementById('slab-bt');
+      if (tempC !== null && !Number.isNaN(tempC)) {
+        const tRound = Math.round(tempC);
+        const lvl = tempC >= 42 ? 'bad' : (tempC >= 36 ? 'warn' : 'ok');
+        btEl.className = 'dev-slab lvl-' + lvl;
+        document.getElementById('v-bt').textContent = tRound + '°';
+        document.getElementById('s-bt').textContent = tempC >= 42 ? 'Перегрев' : (tempC >= 36 ? 'Тёплая' : 'Норма');
+      } else {
+        btEl.className = 'dev-slab lvl-ok';
+        document.getElementById('v-bt').textContent = '--°';
+        document.getElementById('s-bt').textContent = 'Нет данных';
+      }
+    }
+
     async function cached(key, url, ttlMin) {
       const raw = localStorage.getItem(key);
       const ts = Number(localStorage.getItem(key + '_t') || 0);
@@ -373,7 +447,9 @@
     const hm = iso => new Date(iso).toTimeString().slice(0, 5);
 
     async function refresh() {
-      const w = await cached('w_2026',
+      updateDeviceTelemetry();
+
+      const w = await cached('w_2026_v2',
         `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,apparent_temperature,relative_humidity_2m,surface_pressure,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto`, 30);
       if (w?.current) {
         const c = w.current;
@@ -411,14 +487,14 @@
         document.getElementById('sync').textContent = 'обн. ' + new Date().toTimeString().slice(0, 5);
       }
 
-      const a = await cached('a_2026', `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LAT}&longitude=${LON}&current=pm2_5`, 30);
+      const a = await cached('a_2026_v2', `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LAT}&longitude=${LON}&current=pm2_5`, 30);
       if (a?.current?.pm2_5 !== undefined) {
         const pm = a.current.pm2_5;
         setSig('sig-a', pm > 75 ? 'bad' : (pm > 35 ? 'warn' : 'ok'),
           pm > 75 ? 'Грязно' : (pm > 35 ? 'Средне' : 'Чисто'), 'PM2.5: ' + pm);
       }
 
-      const s = await cached('s_2026', 'https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json', 60);
+      const s = await cached('s_2026_v2', 'https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json', 60);
       if (Array.isArray(s) && s.length > 1) {
         const kp = parseFloat(s[s.length - 1][1]) || 0;
         setSig('sig-m', kp >= 5 ? 'bad' : (kp >= 4 ? 'warn' : 'ok'),
@@ -431,6 +507,7 @@
       ? document.documentElement.requestFullscreen?.().catch(()=>{})
       : document.exitFullscreen?.();
 
+    window.addEventListener('dashboard-telemetry', updateDeviceTelemetry);
     refresh();
     setInterval(refresh, 30 * 60 * 1000);
   </script>
