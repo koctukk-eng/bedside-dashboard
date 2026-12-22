@@ -81,12 +81,13 @@
     }
     .hero-top { display: flex; align-items: center; justify-content: center; gap: 2.4vmin; min-width: 0; }
     .hero-ico {
-      width: 24vmin; height: 24vmin; max-width: 220px; max-height: 220px;
+      width: clamp(56px, 11vw, 190px); height: clamp(56px, 11vw, 190px);
       stroke: var(--ink); fill: none; stroke-width: 1.85; flex-shrink: 0;
     }
     .temp {
-      font-size: clamp(92px, 23vmin, 235px);
+      font-size: clamp(56px, 12.5vw, 210px);
       font-weight: 850; line-height: 0.85; letter-spacing: -0.05em; white-space: nowrap;
+      min-width: 0;
     }
     .hero-cond {
       width: 100%;
@@ -140,9 +141,26 @@
       background: var(--glass); border: 1px solid var(--edge);
       display: flex; align-items: center; justify-content: space-between; gap: 1.2vmin;
     }
-    .sig > div { min-width: 0; }
+    .sig > div { min-width: 0; flex: 1 1 auto; }
     .sig .tag { font-size: clamp(11px, 1.8vmin, 20px); }
-    .sig-v { font-size: clamp(34px, 7.2vmin, 78px); font-weight: 850; line-height: 1; margin-top: 0.25vmin; white-space: nowrap; }
+    .sig-v { font-size: clamp(26px, 3.6vw, 68px); font-weight: 850; line-height: 1; margin-top: 0.25vmin; white-space: nowrap; }
+    .sig-tip {
+      margin-top: 0.45vmin;
+      font-size: clamp(11px, 1.65vmin, 19px);
+      font-weight: 600;
+      color: var(--muted);
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .sig-tip.marquee span {
+      display: inline-block;
+      padding-left: 100%;
+      animation: sig-scroll 16s linear infinite;
+    }
+    @keyframes sig-scroll {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-100%, 0, 0); }
+    }
     .chk {
       width: 6vmin; height: 6vmin; border-radius: 17px;
       display: grid; place-items: center; font-size: clamp(18px, 3.4vmin, 36px); font-weight: 900; color: var(--bg-0); flex-shrink: 0;
@@ -260,15 +278,15 @@
       <aside class="col">
         <div class="sigs">
           <div class="sig ok" id="sig-p">
-            <div><div class="tag">Давление</div><div class="sig-v">Норма</div></div>
+            <div><div class="tag">Давление</div><div class="sig-v">Норма</div><div class="sig-tip"><span>-- мм рт. ст.</span></div></div>
             <div class="chk">✓</div>
           </div>
           <div class="sig ok" id="sig-a">
-            <div><div class="tag">Воздух</div><div class="sig-v">Чисто</div></div>
+            <div><div class="tag">Воздух</div><div class="sig-v">Чисто</div><div class="sig-tip"><span>PM2.5: --</span></div></div>
             <div class="chk">✓</div>
           </div>
           <div class="sig ok" id="sig-m">
-            <div><div class="tag">Магнитка</div><div class="sig-v">Тихо</div></div>
+            <div><div class="tag">Магнитка</div><div class="sig-v">Тихо</div><div class="sig-tip"><span>Kp: --</span></div></div>
             <div class="chk">✓</div>
           </div>
         </div>
@@ -358,15 +376,37 @@
       function p2(n) { return n < 10 ? '0' + n : String(n); }
       function hm(iso) { var d = new Date(iso); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
       function setCls(id, base, cls) { var el = document.getElementById(id); if (el) el.className = base + ' ' + cls; }
-      function setSig(id, cls, text, title) {
+      function setSig(id, cls, text, tip, useMarquee) {
         var el = document.getElementById(id);
         if (!el) return;
         el.className = 'sig ' + cls;
-        el.title = title || '';
         var v = el.querySelector('.sig-v');
         if (v) v.textContent = text;
         var chk = el.querySelector('.chk');
         if (chk) chk.textContent = cls === 'ok' ? '✓' : (cls === 'warn' ? '!' : '✕');
+        var tipEl = el.querySelector('.sig-tip');
+        if (tipEl) {
+          tipEl.className = useMarquee ? 'sig-tip marquee' : 'sig-tip';
+          var sp = tipEl.querySelector('span');
+          if (sp) sp.textContent = tip || '';
+        }
+      }
+
+      function fitText(selector) {
+        var list = document.querySelectorAll(selector);
+        for (var i = 0; i < list.length; i++) {
+          var el = list[i];
+          el.style.fontSize = '';
+          var size = parseFloat(getComputedStyle(el).fontSize);
+          while (el.scrollWidth > el.clientWidth + 1 && size > 14) {
+            size -= 2;
+            el.style.fontSize = size + 'px';
+          }
+        }
+      }
+
+      function fitAll() {
+        fitText('.temp, .feels strong, .val:not(.wind-marquee), .sig-v');
       }
 
       function getText(url, cb, err) {
@@ -537,8 +577,12 @@
               document.getElementById('s-wind').textContent = windMs.toFixed(1) + ' м/с · ' + bf.b + ' б.';
 
               var mmhg = Math.round(c.surface_pressure * 0.75006);
-              setSig('sig-p', (mmhg > 768 || mmhg < 748) ? 'warn' : 'ok',
-                mmhg > 768 ? 'Высокое' : (mmhg < 748 ? 'Низкое' : 'Норма'), mmhg + ' мм рт. ст.');
+              var pLvl = (mmhg > 768 || mmhg < 748) ? 'warn' : 'ok';
+              var pText = mmhg > 768 ? 'Высокое' : (mmhg < 748 ? 'Низкое' : 'Норма');
+              var pTip = pLvl === 'ok'
+                ? (mmhg + ' мм рт. ст.')
+                : (mmhg + ' мм рт. ст. · Возможна усталость и скачки давления — больше отдыхайте');
+              setSig('sig-p', pLvl, pText, pTip, pLvl !== 'ok');
 
               if (w.daily && w.daily.precipitation_probability_max) {
                 var pop = Math.round(w.daily.precipitation_probability_max[0]);
@@ -554,6 +598,7 @@
 
               var n = new Date();
               document.getElementById('sync').textContent = 'обн. ' + p2(n.getHours()) + ':' + p2(n.getMinutes());
+              fitAll();
             } catch (e) {}
           },
           function () { document.getElementById('sync').textContent = 'ошибка API'; }
@@ -563,7 +608,13 @@
           try {
             if (!a || !a.current || a.current.pm2_5 === undefined) return;
             var pm = a.current.pm2_5;
-            setSig('sig-a', pm > 75 ? 'bad' : (pm > 35 ? 'warn' : 'ok'), pm > 75 ? 'Грязно' : (pm > 35 ? 'Средне' : 'Чисто'), 'PM2.5: ' + pm);
+            var aLvl = pm > 75 ? 'bad' : (pm > 35 ? 'warn' : 'ok');
+            var aText = pm > 75 ? 'Грязно' : (pm > 35 ? 'Средне' : 'Чисто');
+            var aTip = aLvl === 'ok'
+              ? ('PM2.5: ' + pm)
+              : ('PM2.5: ' + pm + ' · Лучше закрыть окна и сократить время на улице');
+            setSig('sig-a', aLvl, aText, aTip, aLvl !== 'ok');
+            fitAll();
           } catch (e) {}
         });
 
@@ -571,7 +622,13 @@
           try {
             if (!s || s.length < 2) return;
             var kp = parseFloat(s[s.length - 1][1]) || 0;
-            setSig('sig-m', kp >= 5 ? 'bad' : (kp >= 4 ? 'warn' : 'ok'), kp >= 5 ? 'Буря' : (kp >= 4 ? 'Колебания' : 'Тихо'), 'Kp: ' + kp);
+            var mLvl = kp >= 5 ? 'bad' : (kp >= 4 ? 'warn' : 'ok');
+            var mText = kp >= 5 ? 'Буря' : (kp >= 4 ? 'Колебания' : 'Тихо');
+            var mTip = mLvl === 'ok'
+              ? ('Kp: ' + kp)
+              : ('Kp: ' + kp + ' · Возможны головные боли — пейте больше воды, избегайте нагрузок');
+            setSig('sig-m', mLvl, mText, mTip, mLvl !== 'ok');
+            fitAll();
           } catch (e) {}
         });
       }
@@ -586,6 +643,7 @@
         else if (document.exitFullscreen) document.exitFullscreen();
       };
 
+      window.addEventListener('resize', fitAll);
       applyAutoNightMode();
       initBattery();
       refresh();
