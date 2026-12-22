@@ -66,7 +66,7 @@
     }
     .col { min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1.72fr) minmax(0, 0.58fr); gap: 1.3vmin; }
 
-    /* Hero: centered, spacious, balanced */
+    /* Hero: centered, large, readable from 2m */
     .hero {
       min-height: 0; min-width: 0; overflow: hidden;
       border-radius: 24px; padding: 2vmin 2.6vmin;
@@ -79,9 +79,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 1.2vmin; text-align: center;
     }
-    .hero-top {
-      display: flex; align-items: center; justify-content: center; gap: 2.4vmin; min-width: 0;
-    }
+    .hero-top { display: flex; align-items: center; justify-content: center; gap: 2.4vmin; min-width: 0; }
     .hero-ico {
       width: 24vmin; height: 24vmin; max-width: 220px; max-height: 220px;
       stroke: var(--ink); fill: none; stroke-width: 1.85; flex-shrink: 0;
@@ -93,13 +91,8 @@
     .hero-cond {
       width: 100%;
       font-size: clamp(34px, 7.2vmin, 78px);
-      font-weight: 800;
-      letter-spacing: -0.015em;
-      color: var(--ink);
-      line-height: 1.04;
-      text-align: center;
-      white-space: normal;
-      overflow-wrap: break-word;
+      font-weight: 800; letter-spacing: -0.015em; color: var(--ink); line-height: 1.04;
+      text-align: center; white-space: normal; overflow-wrap: break-word;
     }
     .feels {
       width: 100%; height: 100%; max-height: 92%;
@@ -121,13 +114,25 @@
     .box {
       min-height: 0; min-width: 0; border-radius: 18px; padding: 0.8vmin 1.4vmin;
       background: var(--glass); border: 1px solid var(--edge);
-      display: flex; flex-direction: column; justify-content: space-between;
+      display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
     }
     .box-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6vmin; }
     .tag { font-size: clamp(10px, 1.4vmin, 16px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dot { width: 1.4vmin; height: 1.4vmin; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
     .val { font-size: clamp(32px, 7.2vmin, 74px); font-weight: 850; line-height: 0.92; letter-spacing: -0.04em; white-space: nowrap; }
     .sub { font-size: clamp(11px, 1.6vmin, 18px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Beaufort marquee inside Wind box */
+    .wind-marquee { position: relative; width: 100%; overflow: hidden; }
+    .wind-track {
+      display: inline-flex; align-items: center; white-space: nowrap;
+      animation: wind-scroll 11s linear infinite;
+    }
+    .wind-track span { padding-right: 3vmin; }
+    @keyframes wind-scroll {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-50%, 0, 0); }
+    }
 
     .sigs { min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 1.1vmin; }
     .sig {
@@ -151,25 +156,32 @@
     .bad .chk { background: var(--bad); } .bad .dot { background: var(--bad); }
     .na { color: var(--muted); } .na .dot { background: var(--muted); }
 
-    .ticker {
+    /* Bottom Road & Weather Risk Banner (replaces news ticker) */
+    .road-bar {
       border-radius: 20px; background: var(--glass); border: 1px solid var(--edge);
       overflow: hidden; display: flex; align-items: center; min-height: clamp(72px, 11.5vmin, 124px);
     }
-    .ticker-badge {
-      flex-shrink: 0; padding: 0 2.6vmin; align-self: stretch; display: flex; align-items: center;
+    .road-badge {
+      flex-shrink: 0; padding: 0 2.6vmin; align-self: stretch; display: flex; align-items: center; justify-content: center;
       background: var(--glass-strong); border-right: 1px solid var(--edge);
-      color: var(--sky); font-weight: 800; font-size: clamp(19px, 3.3vmin, 36px); text-transform: uppercase;
+      font-weight: 850; font-size: clamp(20px, 3.5vmin, 38px); text-transform: uppercase; letter-spacing: 0.04em;
     }
-    .ticker-viewport { position: relative; flex: 1; min-width: 0; overflow: hidden; }
-    .ticker-track {
-      display: inline-flex; align-items: center; white-space: nowrap;
-      animation: md-marquee 85s linear infinite;
+    .road-bar.ok .road-badge { color: var(--ok); }
+    .road-bar.warn .road-badge { color: var(--warn); }
+    .road-bar.bad .road-badge { color: var(--bad); }
+    .road-body {
+      flex: 1; min-width: 0; padding: 0 2.4vmin;
+      display: flex; align-items: center; justify-content: space-between; gap: 2vmin;
     }
-    .ticker-item { font-size: clamp(26px, 4.5vmin, 48px); font-weight: 700; color: var(--ink); padding-right: 5.5vmin; }
-    .ticker-sep { color: var(--sky); margin-left: 3.8vmin; font-weight: 800; }
-    @keyframes md-marquee {
-      0% { transform: translate3d(0, 0, 0); }
-      100% { transform: translate3d(-50%, 0, 0); }
+    .road-main {
+      font-size: clamp(24px, 4.3vmin, 46px);
+      font-weight: 800; color: var(--ink); line-height: 1.08;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .road-sub {
+      flex-shrink: 0;
+      font-size: clamp(18px, 3.1vmin, 34px);
+      font-weight: 750; color: var(--muted); white-space: nowrap;
     }
 
     @media (orientation: portrait) {
@@ -192,9 +204,11 @@
       .sig .tag { font-size: clamp(12px, 2.5vw, 22px); }
       .sig-v { font-size: clamp(28px, 7.2vw, 56px); margin-top: 0; }
       .chk { display: none; }
-      .ticker { min-height: clamp(76px, 12.5vmin, 126px); }
-      .ticker-badge { font-size: clamp(18px, 4.6vw, 30px); padding: 0 3.4vw; }
-      .ticker-item { font-size: clamp(26px, 6.8vw, 42px); }
+      .road-bar { min-height: clamp(76px, 12.5vmin, 126px); }
+      .road-badge { font-size: clamp(18px, 4.6vw, 30px); padding: 0 3.2vw; }
+      .road-body { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.3vmin; padding: 0.8vmin 2.4vw; }
+      .road-main { font-size: clamp(22px, 5.6vw, 36px); width: 100%; }
+      .road-sub { font-size: clamp(15px, 3.8vw, 24px); }
     }
   </style>
 </head>
@@ -231,9 +245,14 @@
             <div class="sub" id="s-hum">Норма</div>
           </div>
           <div class="box ok" id="box-wind">
-            <div class="box-top"><span class="tag">Ветер</span><span class="dot"></span></div>
-            <div class="val" id="v-wind">-- м/с</div>
-            <div class="sub" id="s-wind">Тихо</div>
+            <div class="box-top"><span class="tag">Ветер · Бофорт</span><span class="dot"></span></div>
+            <div class="val wind-marquee">
+              <div class="wind-track" id="wind-track">
+                <span id="v-wind">Ожидание</span>
+                <span id="v-wind-dup">Ожидание</span>
+              </div>
+            </div>
+            <div class="sub" id="s-wind">0 м/с</div>
           </div>
         </div>
       </section>
@@ -268,27 +287,20 @@
       </aside>
     </main>
 
-    <footer class="ticker" aria-label="Новости Молдовы">
-      <div class="ticker-badge">Молдова</div>
-      <div class="ticker-viewport">
-        <div class="ticker-track" id="ticker-track"></div>
+    <footer class="road-bar ok" id="road-bar" aria-label="Состояние дорог и видимости">
+      <div class="road-badge" id="road-badge">Дороги</div>
+      <div class="road-body">
+        <div class="road-main" id="road-main">Покрытие: сухо · Видимость: норма</div>
+        <div class="road-sub" id="road-sub">Без осадков 6 ч</div>
       </div>
     </footer>
   </div>
 
   <script>
     (function () {
-      var LAT = 46.9753, LON = 28.8194;
-      var FALLBACK_NEWS = [
-        'В Кишинёве обсуждают тарифы и подготовку сетей к зиме',
-        'В Молдове обновляют правила работы общественного транспорта',
-        'Нацбанк публикует актуальные курсы валют и данные по инфляции',
-        'Службы ЖКХ переведены в усиленный режим из-за похолодания',
-        'На трассах страны фиксируют туман и гололедицу в утренние часы',
-        'Муниципалитет Кишинёва отчитался о ремонте дворовых проездов',
-        'В республике расширили программы цифровой поддержки граждан',
-        'Аэропорт Кишинёва предупреждает о возможной смене расписания рейсов'
-      ];
+      /* Кодру (ул. Влад Цепеш, 55) */
+      var LAT = 46.9928, LON = 28.8031;
+
       var ICONS = {
         clear: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4l1.4-1.4"/>',
         cloud: '<path d="M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z"/>',
@@ -297,46 +309,52 @@
         storm: '<path d="M19 10.5A7 7 0 106.3 15H19zM13 11l-4 6h4l-1 5 6-7h-4l2-4z"/>'
       };
       var WMO_LABELS = {
-        0: 'Ясно',
-        1: 'Малооблачно',
-        2: 'Переменно',
-        3: 'Пасмурно',
-        45: 'Туман',
-        48: 'Изморозь',
-        51: 'Слабая морось',
-        53: 'Морось',
-        55: 'Сильная морось',
-        56: 'Ледяная морось',
-        57: 'Сильная ледяная морось',
-        61: 'Небольшой дождь',
-        63: 'Дождь',
-        65: 'Сильный дождь',
-        66: 'Ледяной дождь',
-        67: 'Сильный ледяной дождь',
-        71: 'Небольшой снег',
-        73: 'Снег',
-        75: 'Сильный снег',
-        77: 'Снежная крупа',
-        80: 'Небольшой ливень',
-        81: 'Ливень',
-        82: 'Сильный ливень',
-        85: 'Снегопад',
-        86: 'Сильный снегопад',
-        95: 'Гроза',
-        96: 'Гроза с градом',
-        99: 'Сильная гроза с градом'
+        0: 'Ясно', 1: 'Малооблачно', 2: 'Переменно', 3: 'Пасмурно',
+        45: 'Туман', 48: 'Изморозь', 51: 'Слабая морось', 53: 'Морось',
+        55: 'Сильная морось', 56: 'Ледяная морось', 57: 'Сильная ледяная морось',
+        61: 'Небольшой дождь', 63: 'Дождь', 65: 'Сильный дождь',
+        66: 'Ледяной дождь', 67: 'Сильный ледяной дождь',
+        71: 'Небольшой снег', 73: 'Снег', 75: 'Сильный снег', 77: 'Снежная крупа',
+        80: 'Небольшой ливень', 81: 'Ливень', 82: 'Сильный ливень',
+        85: 'Снегопад', 86: 'Сильный снегопад',
+        95: 'Гроза', 96: 'Гроза с градом', 99: 'Сильная гроза с градом'
       };
 
-      function pickIcon(c) {
+      function beaufortFromMs(ms) {
+        var v = Math.max(0, Number(ms) || 0);
+        if (v < 0.3) return { b: 0, name: 'Штиль' };
+        if (v < 1.6) return { b: 1, name: 'Тихий ветер' };
+        if (v < 3.4) return { b: 2, name: 'Лёгкий ветер' };
+        if (v < 5.5) return { b: 3, name: 'Слабый ветер' };
+        if (v < 8.0) return { b: 4, name: 'Умеренный ветер' };
+        if (v < 10.8) return { b: 5, name: 'Свежий ветер' };
+        if (v < 13.9) return { b: 6, name: 'Сильный ветер' };
+        if (v < 17.2) return { b: 7, name: 'Крепкий ветер' };
+        if (v < 20.8) return { b: 8, name: 'Очень крепкий ветер' };
+        if (v < 24.5) return { b: 9, name: 'Шторм' };
+        if (v < 28.5) return { b: 10, name: 'Сильный шторм' };
+        if (v < 32.7) return { b: 11, name: 'Жестокий шторм' };
+        return { b: 12, name: 'Ураган' };
+      }
+
+      function pickIcon(c, isFog) {
         if ([51,53,55,56,57,61,63,65,66,67,80,81,82].indexOf(c) !== -1) return 'rain';
         if ([71,73,75,77,85,86].indexOf(c) !== -1) return 'snow';
         if ([95,96,99].indexOf(c) !== -1) return 'storm';
-        if ([1,2,3,45,48].indexOf(c) !== -1) return 'cloud';
+        if (isFog || [1,2,3,45,48].indexOf(c) !== -1) return 'cloud';
         return 'clear';
       }
-      function condText(c) {
+
+      function condText(c, temp, dew, vis) {
+        if (c === 48) return 'Изморозь';
+        if (c === 45) return 'Туман';
+        if (typeof vis === 'number' && vis <= 1000) return temp <= 0.5 ? 'Изморозь' : 'Туман';
+        if (typeof temp === 'number' && typeof dew === 'number' && (temp - dew) <= 1.2 && c >= 1 && c <= 3) {
+          return temp <= 0.5 ? 'Изморозь' : 'Туман';
+        }
         return WMO_LABELS[c] || 'Облачно';
       }
+
       function p2(n) { return n < 10 ? '0' + n : String(n); }
       function hm(iso) { var d = new Date(iso); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
       function setCls(id, base, cls) { var el = document.getElementById(id); if (el) el.className = base + ' ' + cls; }
@@ -350,6 +368,7 @@
         var chk = el.querySelector('.chk');
         if (chk) chk.textContent = cls === 'ok' ? '✓' : (cls === 'warn' ? '!' : '✕');
       }
+
       function getText(url, cb, err) {
         try {
           var x = new XMLHttpRequest();
@@ -364,20 +383,101 @@
         getText(url, function (t) { try { cb(JSON.parse(t)); } catch (e) { if (err) err(); } }, err);
       }
 
+      /* Evaluate Road Icing, Fog & Next-6h Precipitation */
+      function updateRoadBanner(c, hourly) {
+        var temp = Number(c.temperature_2m);
+        var dew = Number(c.dew_point_2m);
+        var hum = Number(c.relative_humidity_2m);
+        var vis = typeof c.visibility === 'number' ? c.visibility : 10000;
+        var code = Number(c.weather_code);
+        var precipNow = Number(c.precipitation) || 0;
+
+        var freezingRain = [56, 57, 66, 67].indexOf(code) !== -1;
+        var snowNow = [71, 73, 75, 77, 85, 86].indexOf(code) !== -1;
+        var rainNow = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].indexOf(code) !== -1;
+
+        var fogSevere = code === 45 || code === 48 || vis <= 1000 || ((temp - dew) <= 1.0 && hum >= 92);
+        var mistModerate = !fogSevere && (vis <= 3000 || ((temp - dew) <= 1.6 && hum >= 88));
+
+        var iceRisk = freezingRain ||
+          (temp <= 1.5 && temp >= -6.0 && (snowNow || rainNow || precipNow > 0 || (hum >= 86 && (temp - dew) <= 1.5)));
+        var frostRisk = !iceRisk && (temp <= 0.5 && hum >= 84 && (temp - dew) <= 1.8);
+
+        /* Inspect next 6 hours from hourly forecast */
+        var nextPrecipText = 'Без осадков 6 ч';
+        var upcomingIceOrSnow = false;
+        if (hourly && hourly.time && hourly.precipitation_probability) {
+          var nowMs = Date.now();
+          var checked = 0;
+          for (var i = 0; i < hourly.time.length && checked < 6; i++) {
+            var tMs = new Date(hourly.time[i]).getTime();
+            if (isNaN(tMs) || tMs < nowMs - 30 * 60 * 1000) continue;
+            checked++;
+            var hProb = Number(hourly.precipitation_probability[i]) || 0;
+            var hPrecip = hourly.precipitation ? (Number(hourly.precipitation[i]) || 0) : 0;
+            var hTemp = hourly.temperature_2m ? Number(hourly.temperature_2m[i]) : temp;
+            var hCode = hourly.weather_code ? Number(hourly.weather_code[i]) : 0;
+            var isSnowCode = [71, 73, 75, 77, 85, 86].indexOf(hCode) !== -1;
+            var isFreezeCode = [56, 57, 66, 67].indexOf(hCode) !== -1;
+
+            if (hProb >= 45 || hPrecip >= 0.2) {
+              var label = (isSnowCode || hTemp <= 0.5) ? 'Снег' : (isFreezeCode ? 'Ледяной дождь' : 'Дождь');
+              if (hTemp <= 1.5) upcomingIceOrSnow = true;
+              nextPrecipText = checked <= 1 ? (label + ' в ближайший час') : (label + ' с ' + hm(hourly.time[i]));
+              break;
+            }
+          }
+        }
+
+        var parts = [];
+        var level = 'ok';
+
+        if (iceRisk) {
+          parts.push('Гололёд (корка)');
+          level = 'bad';
+        } else if (frostRisk) {
+          parts.push('Риск изморози');
+          level = 'warn';
+        } else if (snowNow) {
+          parts.push('Покрытие: снег');
+          level = 'bad';
+        } else if (rainNow || precipNow > 0) {
+          parts.push('Покрытие: мокро');
+          level = 'warn';
+        } else {
+          parts.push('Покрытие: сухо');
+        }
+
+        if (fogSevere) {
+          parts.push(temp <= 0.5 ? 'Туман / изморозь' : 'Туман');
+          if (level !== 'bad') level = 'bad';
+        } else if (mistModerate) {
+          parts.push('Дымка');
+          if (level === 'ok') level = 'warn';
+        } else {
+          parts.push('Видимость: норма');
+        }
+
+        if (upcomingIceOrSnow && level === 'ok') level = 'warn';
+
+        var bar = document.getElementById('road-bar');
+        var badge = document.getElementById('road-badge');
+        var mainEl = document.getElementById('road-main');
+        var subEl = document.getElementById('road-sub');
+
+        if (bar) bar.className = 'road-bar ' + level;
+        if (badge) badge.textContent = level === 'bad' ? 'Риск' : (level === 'warn' ? 'Внимание' : 'Дороги');
+        if (mainEl) mainEl.textContent = parts.join(' · ');
+        if (subEl) subEl.textContent = nextPrecipText;
+      }
+
       /* Auto night mode: 00:00-05:59 with manual override */
       var NIGHT_KEY = 'md_night_override_v1';
-      function getOverride() {
-        try { return localStorage.getItem(NIGHT_KEY); } catch (e) { return null; }
-      }
+      function getOverride() { try { return localStorage.getItem(NIGHT_KEY); } catch (e) { return null; } }
       function setOverride(v) {
-        try {
-          if (v) localStorage.setItem(NIGHT_KEY, v);
-          else localStorage.removeItem(NIGHT_KEY);
-        } catch (e) {}
+        try { if (v) localStorage.setItem(NIGHT_KEY, v); else localStorage.removeItem(NIGHT_KEY); } catch (e) {}
       }
-      function setDimmed(state) {
-        document.body.classList.toggle('dimmed', Boolean(state));
-      }
+      function setDimmed(state) { document.body.classList.toggle('dimmed', Boolean(state)); }
       function applyAutoNightMode() {
         var h = new Date().getHours();
         var inWindow = h >= 0 && h < 6;
@@ -386,83 +486,6 @@
         if (ov === 'on') setDimmed(true);
         else if (ov === 'off') setDimmed(false);
         else setDimmed(inWindow);
-      }
-
-      function cleanTitle(s) {
-        return String(s || '')
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/&quot;/g, '«').replace(/&laquo;/g, '«').replace(/&raquo;/g, '»').replace(/&amp;/g, '&').replace(/&#39;/g, "'")
-          .replace(/\s+/g, ' ').trim();
-      }
-      function dedupeNews(items) {
-        var out = [], seen = {};
-        for (var i = 0; i < items.length; i++) {
-          var t = cleanTitle(items[i]);
-          if (t.length < 16) continue;
-          var key = t.toLowerCase().replace(/[^а-яёa-z0-9]+/g, ' ').slice(0, 46).trim();
-          if (!key || seen[key]) continue;
-          seen[key] = true;
-          out.push(t);
-          if (out.length >= 16) break;
-        }
-        return out;
-      }
-      function renderTicker(items) {
-        try {
-          var list = dedupeNews(items);
-          if (!list.length) list = FALLBACK_NEWS.slice();
-          var track = document.getElementById('ticker-track');
-          if (!track) return;
-          track.innerHTML = '';
-          for (var pass = 0; pass < 2; pass++) {
-            for (var i = 0; i < list.length; i++) {
-              var span = document.createElement('span');
-              span.className = 'ticker-item';
-              span.textContent = list[i];
-              var sep = document.createElement('span');
-              sep.className = 'ticker-sep';
-              sep.textContent = '•';
-              span.appendChild(sep);
-              track.appendChild(span);
-            }
-          }
-          var dur = Math.max(45, Math.min(140, list.length * 9));
-          track.style.animationDuration = dur + 's';
-        } catch (e) {}
-      }
-      function parseRssTitles(xmlText) {
-        var titles = [];
-        try {
-          var doc = new DOMParser().parseFromString(xmlText, 'text/xml');
-          var nodes = doc.getElementsByTagName('item');
-          for (var i = 0; i < nodes.length; i++) {
-            var t = nodes[i].getElementsByTagName('title')[0];
-            if (t && t.textContent) titles.push(t.textContent);
-          }
-        } catch (e) {}
-        return titles;
-      }
-      function refreshNews() {
-        var collected = [];
-        var feeds = [
-          'https://api.allorigins.win/raw?url=' + encodeURIComponent('https://point.md/ru/rss/novosti/'),
-          'https://api.allorigins.win/raw?url=' + encodeURIComponent('https://newsmaker.md/ru/feed/')
-        ];
-        var pending = feeds.length;
-        function done() {
-          pending--;
-          if (pending > 0) return;
-          var clean = dedupeNews(collected);
-          if (clean.length >= 4) {
-            try { localStorage.setItem('md_news_v1', JSON.stringify({ ts: Date.now(), items: clean })); } catch (e) {}
-            renderTicker(clean);
-          }
-        }
-        for (var i = 0; i < feeds.length; i++) {
-          (function (u) {
-            getText(u, function (txt) { collected = collected.concat(parseRssTitles(txt)); done(); }, done);
-          })(feeds[i]);
-        }
       }
 
       function initBattery() {
@@ -483,15 +506,22 @@
 
       function refresh() {
         getJson(
-          'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,surface_pressure,wind_speed_10m,weather_code&daily=weather_code,precipitation_probability_max,sunrise,sunset&timezone=auto',
+          'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+          '&wind_speed_unit=ms' +
+          '&current=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,precipitation,surface_pressure,wind_speed_10m,weather_code,visibility' +
+          '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code' +
+          '&forecast_hours=8' +
+          '&daily=weather_code,precipitation_probability_max,sunrise,sunset&timezone=auto',
           function (w) {
             try {
               if (!w || !w.current) return;
               var c = w.current, temp = Math.round(c.temperature_2m);
+              var cond = condText(c.weather_code, c.temperature_2m, c.dew_point_2m, c.visibility);
+              var isFog = cond === 'Туман' || cond === 'Изморозь';
               document.body.classList.toggle('warm-ambient', temp >= 12);
-              document.getElementById('w-ico').innerHTML = ICONS[pickIcon(c.weather_code)];
+              document.getElementById('w-ico').innerHTML = ICONS[pickIcon(c.weather_code, isFog)];
               document.getElementById('w-temp').textContent = temp + '°';
-              document.getElementById('w-cond').textContent = condText(c.weather_code);
+              document.getElementById('w-cond').textContent = cond;
               document.getElementById('w-feels').textContent = Math.round(c.apparent_temperature) + '°';
 
               var hum = Math.round(c.relative_humidity_2m);
@@ -499,10 +529,12 @@
               document.getElementById('v-hum').textContent = hum + '%';
               document.getElementById('s-hum').textContent = hum < 40 ? 'Сухо' : (hum > 60 ? 'Сыро' : 'Комфорт');
 
-              var wind = Math.round(c.wind_speed_10m);
-              setCls('box-wind', 'box', wind > 7 ? 'bad' : (wind >= 4 ? 'warn' : 'ok'));
-              document.getElementById('v-wind').textContent = wind + ' м/с';
-              document.getElementById('s-wind').textContent = wind > 7 ? 'Сильный' : (wind >= 4 ? 'Умеренный' : 'Тихо');
+              var windMs = Number(c.wind_speed_10m) || 0;
+              var bf = beaufortFromMs(windMs);
+              setCls('box-wind', 'box', bf.b >= 6 ? 'bad' : (bf.b >= 4 ? 'warn' : 'ok'));
+              document.getElementById('v-wind').textContent = bf.name;
+              document.getElementById('v-wind-dup').textContent = bf.name;
+              document.getElementById('s-wind').textContent = windMs.toFixed(1) + ' м/с · ' + bf.b + ' б.';
 
               var mmhg = Math.round(c.surface_pressure * 0.75006);
               setSig('sig-p', (mmhg > 768 || mmhg < 748) ? 'warn' : 'ok',
@@ -517,6 +549,9 @@
               if (w.daily && w.daily.sunrise && w.daily.sunrise[0]) {
                 document.getElementById('sun').textContent = '↑ ' + hm(w.daily.sunrise[0]) + ' · ↓ ' + hm(w.daily.sunset[0]);
               }
+
+              updateRoadBanner(c, w.hourly);
+
               var n = new Date();
               document.getElementById('sync').textContent = 'обн. ' + p2(n.getHours()) + ':' + p2(n.getMinutes());
             } catch (e) {}
@@ -551,20 +586,11 @@
         else if (document.exitFullscreen) document.exitFullscreen();
       };
 
-      var cachedItems = null;
-      try {
-        var cachedNews = JSON.parse(localStorage.getItem('md_news_v1') || 'null');
-        if (cachedNews && cachedNews.items) cachedItems = cachedNews.items;
-      } catch (e) {}
-      renderTicker(cachedItems || FALLBACK_NEWS);
-
       applyAutoNightMode();
       initBattery();
       refresh();
-      refreshNews();
       setInterval(applyAutoNightMode, 60 * 1000);
       setInterval(refresh, 30 * 60 * 1000);
-      setInterval(refreshNews, 30 * 60 * 1000);
     })();
   </script>
 </body>
