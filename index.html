@@ -338,6 +338,69 @@
         95: 'Гроза', 96: 'Гроза с градом', 99: 'Сильная гроза с градом'
       };
 
+      /* null/undefined/'' — это «нет значения», а не 0. Number(null) === 0,
+         поэтому все числовые поля из API прогоняем через num(). */
+      function num(v) {
+        if (v === null || v === undefined || v === '') return NaN;
+        var n = Number(v);
+        return isFinite(n) ? n : NaN;
+      }
+
+      /* Open-Meteo отдаёт время без смещения (местное для точки). Пересчитываем
+         в настоящий epoch по utc_offset_seconds, чтобы окна времени не зависели
+         от часового пояса планшета. */
+      function parseLocal(iso, offsetSec) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso));
+        if (!m) return NaN;
+        var t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+        return t - (isFinite(offsetSec) ? offsetSec * 1000 : 0);
+      }
+      function parseUtc(iso) {
+        var s = String(iso);
+        if (!/([zZ]|[+-]\d{2}:?\d{2})$/.test(s)) s += 'Z';
+        return Date.parse(s);
+      }
+      function hourIndexAt(hourly, off, nowMs) {
+        if (!hourly || !hourly.time) return -1;
+        var best = -1, bestT = -Infinity;
+        for (var i = 0; i < hourly.time.length; i++) {
+          var t = parseLocal(hourly.time[i], off);
+          if (!isFinite(t)) continue;
+          if (t <= nowMs && t > bestT) { best = i; bestT = t; }
+        }
+        return best;
+      }
+      /* Индексы текущего часа и следующих count−1 часов. */
+      function upcomingIdx(hourly, off, nowMs, count) {
+        var out = [];
+        if (!hourly || !hourly.time || !hourly.time.length) return out;
+        for (var i = 0; i < hourly.time.length && out.length < count; i++) {
+          var t = parseLocal(hourly.time[i], off);
+          if (!isFinite(t)) continue;
+          if (t + 3600 * 1000 <= nowMs) continue;
+          out.push(i);
+        }
+        return out;
+      }
+      function fmtTime(ms, off) {
+        var d = new Date(ms + (isFinite(off) ? off : 0) * 1000);
+        return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes());
+      }
+      function ageText(ms) {
+        if (!isFinite(ms) || ms < 60000) return 'только что';
+        var m = Math.floor(ms / 60000);
+        if (m < 60) return m + ' мин назад';
+        var h = Math.floor(m / 60);
+        if (h < 24) return h + ' ч назад';
+        return Math.floor(h / 24) + ' дн назад';
+      }
+      /* Точка росы по Магнусу — запасной вариант, если API её не прислал. */
+      function dewPointFrom(t, rh) {
+        var a = 17.62, b = 243.12;
+        var g = Math.log(rh / 100) + a * t / (b + t);
+        return b * g / (a - g);
+      }
+
       function beaufortFromMs(ms) {
         var v = Math.max(0, Number(ms) || 0);
         if (v < 0.3) return { b: 0, name: 'Штиль' };
@@ -363,18 +426,44 @@
         return 'clear';
       }
 
-      function condText(c, temp, dew, vis) {
-        if (c === 48) return 'Изморозь';
-        if (c === 45) return 'Туман';
-        if (typeof vis === 'number' && vis <= 1000) return temp <= 0.5 ? 'Изморозь' : 'Туман';
-        if (typeof temp === 'number' && typeof dew === 'number' && (temp - dew) <= 1.2 && c >= 1 && c <= 3) {
-          return temp <= 0.5 ? 'Изморозь' : 'Туман';
-        }
-        return WMO_LABELS[c] || 'Облачно';
+      /* Туман/дымка. Модельная видимость ненадёжна: 23.12.2026 она давала 11 км,
+         когда за окном был густой туман (T−Td 0.6°, влажность 96%), а почасовой
+         код на тот же час — 45. Поэтому главные сигналы — насыщение воздуха
+         (T−Td, влажность) и коды 45/48 (текущий и почасовой), видимость — один из. */
+      function fogState(c, hourlyCode) {
+        var temp = num(c.temperature_2m);
+        var hum = num(c.relative_humidity_2m);
+        var dew = num(c.dew_point_2m);
+        if (!isFinite(dew) && isFinite(temp) && isFinite(hum) && hum > 0 && hum <= 100) dew = dewPointFrom(temp, hum);
+        var vis = num(c.visibility);
+        if (!isFinite(vis)) vis = null;
+        var code = num(c.weather_code);
+        var hCode = num(hourlyCode);
+        var spread = (isFinite(temp) && isFinite(dew)) ? temp - dew : null;
+        var fogByDew = spread !== null && ((spread <= 1.0 && hum >= 95) || (spread <= 0.5 && hum >= 92));
+        var mistByDew = spread !== null && spread <= 1.5 && hum >= 90;
+        var fogByCode = code === 45 || code === 48 || hCode === 45 || hCode === 48;
+        var fog = fogByCode || (vis !== null && vis <= 1000) || fogByDew;
+        var mist = !fog && ((vis !== null && vis <= 5000) || mistByDew);
+        return { fog: fog, mist: mist, spread: spread, temp: temp, dew: dew, hum: hum };
+      }
+
+      function condText(c, hourlyCode) {
+        var st = fogState(c, hourlyCode);
+        var temp = num(c.temperature_2m);
+        var code = num(c.weather_code);
+        var hCode = num(hourlyCode);
+        if (st.fog) return (temp <= 0.5 || code === 48 || hCode === 48) ? 'Туман · риск изморози' : 'Туман';
+        if (st.mist) return 'Дымка';
+        return WMO_LABELS[code] || '--';
       }
 
       function p2(n) { return n < 10 ? '0' + n : String(n); }
-      function hm(iso) { var d = new Date(iso); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+      /* Время в ответе уже местное для точки — просто берём ЧЧ:ММ из строки. */
+      function hm(iso) {
+        var m = /T(\d{2}):(\d{2})/.exec(String(iso));
+        return m ? m[1] + ':' + m[2] : '--:--';
+      }
       function setCls(id, base, cls) { var el = document.getElementById(id); if (el) el.className = base + ' ' + cls; }
       function setSig(id, cls, text, tip, useMarquee) {
         var el = document.getElementById(id);
@@ -423,78 +512,128 @@
         getText(url, function (t) { try { cb(JSON.parse(t)); } catch (e) { if (err) err(); } }, err);
       }
 
-      /* Evaluate Road Icing, Fog & Next-6h Precipitation */
-      function updateRoadBanner(c, hourly) {
-        var temp = Number(c.temperature_2m);
-        var dew = Number(c.dew_point_2m);
-        var hum = Number(c.relative_humidity_2m);
-        var vis = typeof c.visibility === 'number' ? c.visibility : 10000;
-        var code = Number(c.weather_code);
-        var precipNow = Number(c.precipitation) || 0;
+      var FREEZING_CODES = [56, 57, 66, 67];
+      var SNOW_CODES = [71, 73, 75, 77, 85, 86];
+      var LIQUID_CODES = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99];
 
-        var freezingRain = [56, 57, 66, 67].indexOf(code) !== -1;
-        var snowNow = [71, 73, 75, 77, 85, 86].indexOf(code) !== -1;
-        var rainNow = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].indexOf(code) !== -1;
+      /* Оценка дороги, тумана и осадков на ближайшие 6 часов.
+         Явные явления важнее расчётного риска (снег — это снег, а не «гололёд»).
+         «Гололёд» — только если осадки идут сейчас или были за последние 3 часа;
+         одна лишь влажность при минусе — это риск изморози, а не корка. */
+      function updateRoadBanner(c, w, off, nowMs) {
+        var hourly = (w && w.hourly) || null;
+        var hIdx = hourIndexAt(hourly, off, nowMs);
+        var hCodeNow = (hIdx >= 0 && hourly.weather_code) ? num(hourly.weather_code[hIdx]) : NaN;
+        var st = fogState(c, hCodeNow);
+        var temp = st.temp;
+        var code = num(c.weather_code);
+        var precipNow = num(c.precipitation);
+        var snowfallNow = num(c.snowfall);
 
-        var fogSevere = code === 45 || code === 48 || vis <= 1000 || ((temp - dew) <= 1.0 && hum >= 92);
-        var mistModerate = !fogSevere && (vis <= 3000 || ((temp - dew) <= 1.6 && hum >= 88));
+        var freezingNow = FREEZING_CODES.indexOf(code) !== -1;
+        var snowNow = SNOW_CODES.indexOf(code) !== -1 || (isFinite(snowfallNow) && snowfallNow > 0);
+        var liquidNow = LIQUID_CODES.indexOf(code) !== -1;
+        var hasPrecipNow = (isFinite(precipNow) && precipNow > 0) || (isFinite(snowfallNow) && snowfallNow > 0);
 
-        var iceRisk = freezingRain ||
-          (temp <= 1.5 && temp >= -6.0 && (snowNow || rainNow || precipNow > 0 || (hum >= 86 && (temp - dew) <= 1.5)));
-        var frostRisk = !iceRisk && (temp <= 0.5 && hum >= 84 && (temp - dew) <= 1.8);
-
-        /* Inspect next 6 hours from hourly forecast */
-        var nextPrecipText = 'Без осадков 6 ч';
-        var upcomingIceOrSnow = false;
-        if (hourly && hourly.time && hourly.precipitation_probability) {
-          var nowMs = Date.now();
-          var checked = 0;
-          for (var i = 0; i < hourly.time.length && checked < 6; i++) {
-            var tMs = new Date(hourly.time[i]).getTime();
-            if (isNaN(tMs) || tMs < nowMs - 30 * 60 * 1000) continue;
-            checked++;
-            var hProb = Number(hourly.precipitation_probability[i]) || 0;
-            var hPrecip = hourly.precipitation ? (Number(hourly.precipitation[i]) || 0) : 0;
-            var hTemp = hourly.temperature_2m ? Number(hourly.temperature_2m[i]) : temp;
-            var hCode = hourly.weather_code ? Number(hourly.weather_code[i]) : 0;
-            var isSnowCode = [71, 73, 75, 77, 85, 86].indexOf(hCode) !== -1;
-            var isFreezeCode = [56, 57, 66, 67].indexOf(hCode) !== -1;
-
-            if (hProb >= 45 || hPrecip >= 0.2) {
-              var label = (isSnowCode || hTemp <= 0.5) ? 'Снег' : (isFreezeCode ? 'Ледяной дождь' : 'Дождь');
-              if (hTemp <= 1.5) upcomingIceOrSnow = true;
-              nextPrecipText = checked <= 1 ? (label + ' в ближайший час') : (label + ' с ' + hm(hourly.time[i]));
-              break;
+        /* Осадки за последние 3 часа: массив уже приходит благодаря past_hours=6 */
+        var recentPrecip = 0, recentSnow = 0;
+        if (hourly && hourly.time && hourly.precipitation) {
+          for (var ri = 0; ri < hourly.time.length; ri++) {
+            var rt = parseLocal(hourly.time[ri], off);
+            if (!isFinite(rt) || rt > nowMs || rt <= nowMs - 3 * 3600 * 1000) continue;
+            var rp = num(hourly.precipitation[ri]);
+            if (isFinite(rp)) recentPrecip += rp;
+            if (hourly.snowfall) {
+              var rs = num(hourly.snowfall[ri]);
+              if (isFinite(rs)) recentSnow += rs;
             }
+          }
+        }
+        var recentWet = recentPrecip >= 0.1;
+        var recentSnowy = recentSnow > 0;
+
+        /* Снег, лежащий на земле (по модели, порог 1 см) */
+        var depth = num(c.snow_depth);
+        var lyingSnow = isFinite(depth) && depth >= 0.01;
+        if (!lyingSnow && hIdx >= 0 && hourly.snow_depth) {
+          var sd = num(hourly.snow_depth[hIdx]);
+          if (isFinite(sd) && sd >= 0.01) lyingSnow = true;
+        }
+
+        var cold = isFinite(temp) && temp <= 1.5 && temp >= -6.0;
+        var iceRisk = cold && (liquidNow || hasPrecipNow || recentWet);
+        var frostRisk = !iceRisk && isFinite(temp) && temp <= 0.5 && st.hum >= 84 && st.spread !== null && st.spread <= 1.8;
+        var snowy = snowNow || lyingSnow || (recentSnowy && isFinite(temp) && temp <= 1.5);
+        var visN = num(c.visibility);
+        var noData = !isFinite(temp) && !isFinite(code) && st.spread === null && !isFinite(st.hum) && !isFinite(precipNow) && !isFinite(visN);
+
+        /* Ближайшие 6 часов: первый час с осадками по вероятности или количеству */
+        var nextPrecipText = 'Нет данных';
+        var upcomingIceOrSnow = false;
+        if (hourly && hourly.time) {
+          var idxs = upcomingIdx(hourly, off, nowMs, 6);
+          var valid = 0, firstHit = -1;
+          for (var k = 0; k < idxs.length; k++) {
+            var i = idxs[k];
+            var hProb = hourly.precipitation_probability ? num(hourly.precipitation_probability[i]) : NaN;
+            var hPrecip = hourly.precipitation ? num(hourly.precipitation[i]) : NaN;
+            if (!isFinite(hProb) && !isFinite(hPrecip)) continue;
+            valid++;
+            if (firstHit === -1 && ((isFinite(hProb) && hProb >= 45) || (isFinite(hPrecip) && hPrecip >= 0.2))) firstHit = i;
+          }
+          if (firstHit !== -1) {
+            var hTemp = hourly.temperature_2m ? num(hourly.temperature_2m[firstHit]) : NaN;
+            if (!isFinite(hTemp)) hTemp = temp;
+            var hCode = hourly.weather_code ? num(hourly.weather_code[firstHit]) : NaN;
+            var hSnow = hourly.snowfall ? num(hourly.snowfall[firstHit]) : NaN;
+            var label;
+            if (FREEZING_CODES.indexOf(hCode) !== -1) label = 'Ледяной дождь';
+            else if (SNOW_CODES.indexOf(hCode) !== -1 || (isFinite(hSnow) && hSnow > 0)) label = 'Снег';
+            else if (isFinite(hTemp) && hTemp <= 0.5) label = 'Снег';
+            else label = 'Дождь';
+            if (FREEZING_CODES.indexOf(hCode) !== -1 || (isFinite(hTemp) && hTemp <= 1.5)) upcomingIceOrSnow = true;
+            nextPrecipText = firstHit === idxs[0]
+              ? (label + ' в ближайший час')
+              : (label + ' с ' + hm(hourly.time[firstHit]));
+          } else if (idxs.length === 6 && valid === 6) {
+            nextPrecipText = 'Без осадков 6 ч';
           }
         }
 
         var parts = [];
         var level = 'ok';
 
-        if (iceRisk) {
+        if (noData) {
+          parts.push('Нет данных');
+        } else if (freezingNow) {
           parts.push('Гололёд (корка)');
           level = 'bad';
-        } else if (frostRisk) {
-          parts.push('Риск изморози');
-          level = 'warn';
         } else if (snowNow) {
           parts.push('Покрытие: снег');
           level = 'bad';
-        } else if (rainNow || precipNow > 0) {
+        } else if (snowy) {
+          parts.push('Покрытие: снег');
+          level = 'bad';
+        } else if (iceRisk) {
+          parts.push('Гололёд (корка)');
+          level = 'bad';
+        } else if (liquidNow || hasPrecipNow || recentWet) {
           parts.push('Покрытие: мокро');
+          level = 'warn';
+        } else if (frostRisk) {
+          parts.push('Риск изморози');
           level = 'warn';
         } else {
           parts.push('Покрытие: сухо');
         }
 
-        if (fogSevere) {
+        if (st.fog) {
           parts.push(temp <= 0.5 ? 'Туман / изморозь' : 'Туман');
           if (level !== 'bad') level = 'bad';
-        } else if (mistModerate) {
+        } else if (st.mist) {
           parts.push('Дымка');
           if (level === 'ok') level = 'warn';
-        } else {
+        } else if (isFinite(visN) && visN > 5000) {
           parts.push('Видимость: норма');
         }
 
@@ -512,17 +651,21 @@
       }
 
       /* Auto night mode: 00:00-05:59 with manual override */
-      var NIGHT_KEY = 'md_night_override_v1';
+      var NIGHT_KEY = 'md_night_override_v2';
       function getOverride() { try { return localStorage.getItem(NIGHT_KEY); } catch (e) { return null; } }
       function setOverride(v) {
         try { if (v) localStorage.setItem(NIGHT_KEY, v); else localStorage.removeItem(NIGHT_KEY); } catch (e) {}
       }
       function setDimmed(state) { document.body.classList.toggle('dimmed', Boolean(state)); }
+      var lastInWindow = null;
       function applyAutoNightMode() {
         var h = new Date().getHours();
         var inWindow = h >= 0 && h < 6;
+        if (lastInWindow !== null && lastInWindow !== inWindow) {
+          setOverride(null);
+        }
+        lastInWindow = inWindow;
         var ov = getOverride();
-        if (!inWindow && ov) { setOverride(null); ov = null; }
         if (ov === 'on') setDimmed(true);
         else if (ov === 'off') setDimmed(false);
         else setDimmed(inWindow);
@@ -544,93 +687,241 @@
         } catch (e) {}
       }
 
+      function saveCache(key, data) {
+        try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data })); } catch (e) {}
+      }
+      function loadCache(key) {
+        try {
+          var raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+      }
+
+      function applyWeather(w, isStale, savedAt) {
+        if (!w || !w.current) return false;
+        var c = w.current;
+        var off = num(w.utc_offset_seconds);
+        if (!isFinite(off)) off = 0;
+        var nowMs = Date.now();
+        var hourly = w.hourly || null;
+        var hIdx = hourIndexAt(hourly, off, nowMs);
+        var hCodeNow = (hIdx >= 0 && hourly.weather_code) ? num(hourly.weather_code[hIdx]) : NaN;
+
+        var tempN = num(c.temperature_2m);
+        var temp = isFinite(tempN) ? Math.round(tempN) : NaN;
+        var cond = condText(c, hCodeNow);
+        var isFog = cond.indexOf('Туман') === 0 || cond === 'Дымка';
+        var codeNow = num(c.weather_code);
+        document.body.classList.toggle('warm-ambient', isFinite(temp) && temp >= 12);
+        document.getElementById('w-ico').innerHTML = ICONS[pickIcon(isFinite(codeNow) ? codeNow : 3, isFog)];
+        document.getElementById('w-temp').textContent = isFinite(temp) ? temp + '°' : '--°';
+        document.getElementById('w-cond').textContent = cond;
+        var feelsN = num(c.apparent_temperature);
+        document.getElementById('w-feels').textContent = isFinite(feelsN) ? Math.round(feelsN) + '°' : '--°';
+
+        var humN = num(c.relative_humidity_2m);
+        if (isFinite(humN)) {
+          var hum = Math.round(humN);
+          setCls('box-hum', 'box', hum < 30 || hum > 70 ? 'bad' : (hum < 40 || hum > 60 ? 'warn' : 'ok'));
+          document.getElementById('v-hum').textContent = hum + '%';
+          document.getElementById('s-hum').textContent = hum < 40 ? 'Сухо' : (hum > 60 ? 'Сыро' : 'Комфорт');
+        } else {
+          setCls('box-hum', 'box', 'na');
+          document.getElementById('v-hum').textContent = '--%';
+          document.getElementById('s-hum').textContent = 'Нет данных';
+        }
+
+        var windN = num(c.wind_speed_10m);
+        var gustN = num(c.wind_gusts_10m);
+        if (isFinite(windN)) {
+          var bf = beaufortFromMs(windN);
+          setCls('box-wind', 'box', bf.b >= 6 ? 'bad' : (bf.b >= 4 ? 'warn' : 'ok'));
+          document.getElementById('v-wind').textContent = bf.name;
+          document.getElementById('v-wind-dup').textContent = bf.name;
+          var windSub = windN.toFixed(1) + ' м/с · ' + bf.b + ' б.';
+          if (isFinite(gustN) && gustN >= windN + 3) windSub += ' · пор. ' + Math.round(gustN);
+          document.getElementById('s-wind').textContent = windSub;
+        } else {
+          setCls('box-wind', 'box', 'na');
+          document.getElementById('v-wind').textContent = '--';
+          document.getElementById('v-wind-dup').textContent = '--';
+          document.getElementById('s-wind').textContent = 'Нет данных';
+        }
+
+        /* Давление: только на уровне моря. surface_pressure не подставляем —
+           для высоты ~200 м это минус ~25 мм рт. ст. и ложное «Низкое». */
+        var msl = num(c.pressure_msl);
+        if (isFinite(msl)) {
+          var mmhg = Math.round(msl * 0.75006);
+          var pTrend = '';
+          if (hourly && hourly.time && hourly.pressure_msl) {
+            var targetMs = nowMs - 3 * 3600 * 1000;
+            var bestIdx = -1, bestDiff = 1e12;
+            for (var pi = 0; pi < hourly.time.length; pi++) {
+              var pt = parseLocal(hourly.time[pi], off);
+              if (!isFinite(pt)) continue;
+              var diff = Math.abs(pt - targetMs);
+              if (diff < bestDiff) { bestDiff = diff; bestIdx = pi; }
+            }
+            if (bestIdx !== -1 && bestDiff <= 90 * 60 * 1000) {
+              var oldMsl = num(hourly.pressure_msl[bestIdx]);
+              if (isFinite(oldMsl)) {
+                /* тренд считаем по сырым значениям, округляем уже разницу */
+                var delta = Math.round((msl - oldMsl) * 0.75006);
+                if (delta >= 2) pTrend = ' ↗ +' + delta;
+                else if (delta <= -2) pTrend = ' ↘ ' + delta;
+                else pTrend = ' →';
+              }
+            }
+          }
+          var pLvl = (mmhg > 768 || mmhg < 748) ? 'warn' : 'ok';
+          var pText = mmhg > 768 ? 'Высокое' : (mmhg < 748 ? 'Низкое' : 'Норма');
+          var pTip = mmhg + ' мм рт. ст.' + pTrend + (pLvl === 'ok' ? '' : (mmhg > 768 ? ' · выше нормы' : ' · ниже нормы'));
+          setSig('sig-p', pLvl, pText, pTip, false);
+        } else {
+          setSig('sig-p', 'na', 'Нет данных', 'Давление недоступно', false);
+        }
+
+        /* Максимум вероятности осадков за ближайшие 6 часов.
+           Если часовых данных нет — «Нет данных», а не 0% и не суточный максимум. */
+        var pop6 = null;
+        if (hourly && hourly.time && hourly.precipitation_probability) {
+          var hours = upcomingIdx(hourly, off, nowMs, 6);
+          if (hours.length === 6) {
+            var vmax = 0, vcnt = 0;
+            for (var hi = 0; hi < hours.length; hi++) {
+              var hp = num(hourly.precipitation_probability[hours[hi]]);
+              if (!isFinite(hp)) continue;
+              vcnt++;
+              if (hp > vmax) vmax = hp;
+            }
+            if (vcnt === 6) pop6 = Math.round(vmax);
+          }
+        }
+        if (pop6 !== null) {
+          setCls('box-rain', 'box', pop6 > 60 ? 'bad' : (pop6 >= 25 ? 'warn' : 'ok'));
+          document.getElementById('v-rain').textContent = pop6 + '%';
+          document.getElementById('s-rain').textContent = (pop6 > 60 ? 'Высокая' : (pop6 >= 25 ? 'Возможны' : 'Сухо')) + ' · за 6 ч';
+        } else {
+          setCls('box-rain', 'box', 'na');
+          document.getElementById('v-rain').textContent = '--%';
+          document.getElementById('s-rain').textContent = 'Нет данных';
+        }
+
+        if (w.daily && w.daily.sunrise && w.daily.sunrise[0]) {
+          document.getElementById('sun').textContent = '↑ ' + hm(w.daily.sunrise[0]) + ' · ↓ ' + hm(w.daily.sunset[0]);
+        }
+
+        updateRoadBanner(c, w, off, nowMs);
+
+        /* Время в шапке — время данных; у кэша ещё и честный возраст. */
+        document.getElementById('sync').textContent = isStale
+          ? ('кэш ' + fmtTime(savedAt, off) + ' · ' + ageText(nowMs - savedAt))
+          : ('обн. ' + fmtTime(nowMs, off));
+        fitAll();
+        return true;
+      }
+
+      /* Номер последнего запроса по каждому источнику: ответы, пришедшие после
+         более нового запроса, отбрасываются. */
+      var reqSeq = { weather: 0, air: 0, kp: 0 };
+
       function refresh() {
+        var seqW = ++reqSeq.weather;
         getJson(
           'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
           '&wind_speed_unit=ms' +
-          '&current=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,precipitation,surface_pressure,wind_speed_10m,weather_code,visibility' +
-          '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code' +
-          '&forecast_hours=8' +
-          '&daily=weather_code,precipitation_probability_max,sunrise,sunset&timezone=auto',
+          '&current=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,precipitation,snowfall,snow_depth,pressure_msl,wind_speed_10m,wind_gusts_10m,weather_code,visibility' +
+          '&hourly=temperature_2m,precipitation_probability,precipitation,snowfall,snow_depth,weather_code,pressure_msl' +
+          '&past_hours=6&forecast_hours=8' +
+          '&daily=weather_code,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FChisinau' +
+          '&_=' + Date.now(),
           function (w) {
+            if (seqW !== reqSeq.weather) return;
             try {
-              if (!w || !w.current) return;
-              var c = w.current, temp = Math.round(c.temperature_2m);
-              var cond = condText(c.weather_code, c.temperature_2m, c.dew_point_2m, c.visibility);
-              var isFog = cond === 'Туман' || cond === 'Изморозь';
-              document.body.classList.toggle('warm-ambient', temp >= 12);
-              document.getElementById('w-ico').innerHTML = ICONS[pickIcon(c.weather_code, isFog)];
-              document.getElementById('w-temp').textContent = temp + '°';
-              document.getElementById('w-cond').textContent = cond;
-              document.getElementById('w-feels').textContent = Math.round(c.apparent_temperature) + '°';
-
-              var hum = Math.round(c.relative_humidity_2m);
-              setCls('box-hum', 'box', hum < 30 || hum > 70 ? 'bad' : (hum < 40 || hum > 60 ? 'warn' : 'ok'));
-              document.getElementById('v-hum').textContent = hum + '%';
-              document.getElementById('s-hum').textContent = hum < 40 ? 'Сухо' : (hum > 60 ? 'Сыро' : 'Комфорт');
-
-              var windMs = Number(c.wind_speed_10m) || 0;
-              var bf = beaufortFromMs(windMs);
-              setCls('box-wind', 'box', bf.b >= 6 ? 'bad' : (bf.b >= 4 ? 'warn' : 'ok'));
-              document.getElementById('v-wind').textContent = bf.name;
-              document.getElementById('v-wind-dup').textContent = bf.name;
-              document.getElementById('s-wind').textContent = windMs.toFixed(1) + ' м/с · ' + bf.b + ' б.';
-
-              var mmhg = Math.round(c.surface_pressure * 0.75006);
-              var pLvl = (mmhg > 768 || mmhg < 748) ? 'warn' : 'ok';
-              var pText = mmhg > 768 ? 'Высокое' : (mmhg < 748 ? 'Низкое' : 'Норма');
-              var pTip = pLvl === 'ok'
-                ? (mmhg + ' мм рт. ст.')
-                : (mmhg + ' мм рт. ст. · Возможна усталость и скачки давления — больше отдыхайте');
-              setSig('sig-p', pLvl, pText, pTip, pLvl !== 'ok');
-
-              if (w.daily && w.daily.precipitation_probability_max) {
-                var pop = Math.round(w.daily.precipitation_probability_max[0]);
-                setCls('box-rain', 'box', pop > 60 ? 'bad' : (pop >= 25 ? 'warn' : 'ok'));
-                document.getElementById('v-rain').textContent = pop + '%';
-                document.getElementById('s-rain').textContent = pop > 60 ? 'Высокая' : (pop >= 25 ? 'Возможны' : 'Сухо');
-              }
-              if (w.daily && w.daily.sunrise && w.daily.sunrise[0]) {
-                document.getElementById('sun').textContent = '↑ ' + hm(w.daily.sunrise[0]) + ' · ↓ ' + hm(w.daily.sunset[0]);
-              }
-
-              updateRoadBanner(c, w.hourly);
-
-              var n = new Date();
-              document.getElementById('sync').textContent = 'обн. ' + p2(n.getHours()) + ':' + p2(n.getMinutes());
-              fitAll();
-            } catch (e) {}
+              saveCache('w_cache_v2', w);
+              applyWeather(w, false);
+            } catch (e) {
+              console.warn('Погода: ошибка обработки ответа', e);
+              document.getElementById('sync').textContent = 'ошибка данных';
+            }
           },
-          function () { document.getElementById('sync').textContent = 'ошибка API'; }
+          function () {
+            if (seqW !== reqSeq.weather) return;
+            var cached = loadCache('w_cache_v2');
+            var maxAge = 24 * 3600 * 1000;
+            if (cached && cached.d && isFinite(cached.t) && (Date.now() - cached.t) < maxAge) {
+              try {
+                applyWeather(cached.d, true, cached.t);
+              } catch (e) {
+                console.warn('Погода: ошибка обработки кэша', e);
+                document.getElementById('sync').textContent = 'ошибка API';
+              }
+            } else {
+              document.getElementById('sync').textContent = 'ошибка API';
+            }
+          }
         );
 
-        getJson('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + LAT + '&longitude=' + LON + '&current=pm2_5', function (a) {
-          try {
-            if (!a || !a.current || a.current.pm2_5 === undefined) return;
-            var pm = a.current.pm2_5;
-            var aLvl = pm > 75 ? 'bad' : (pm > 35 ? 'warn' : 'ok');
-            var aText = pm > 75 ? 'Грязно' : (pm > 35 ? 'Средне' : 'Чисто');
-            var aTip = aLvl === 'ok'
-              ? ('PM2.5: ' + pm)
-              : ('PM2.5: ' + pm + ' · Лучше закрыть окна и сократить время на улице');
-            setSig('sig-a', aLvl, aText, aTip, aLvl !== 'ok');
-            fitAll();
-          } catch (e) {}
-        });
+        var seqA = ++reqSeq.air;
+        getJson('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + LAT + '&longitude=' + LON + '&current=european_aqi,pm2_5&_=' + Date.now(),
+          function (a) {
+            if (seqA !== reqSeq.air) return;
+            try {
+              var aqiN = (a && a.current) ? num(a.current.european_aqi) : NaN;
+              if (!isFinite(aqiN)) throw new Error('нет european_aqi');
+              var aqi = Math.round(aqiN);
+              var pmN = (a && a.current) ? num(a.current.pm2_5) : NaN;
+              var pm = isFinite(pmN) ? (' · PM2.5: ' + Math.round(pmN)) : '';
+              var aLvl = aqi > 60 ? 'bad' : (aqi > 40 ? 'warn' : 'ok');
+              var aText = aqi > 80 ? 'Очень плохо' : (aqi > 60 ? 'Плохо' : (aqi > 40 ? 'Умеренно' : (aqi > 20 ? 'Норма' : 'Чисто')));
+              var aTip = 'EAQI: ' + aqi + pm + (aLvl === 'ok' ? '' : ' · лучше проветривать реже');
+              setSig('sig-a', aLvl, aText, aTip, aLvl !== 'ok');
+              fitAll();
+            } catch (e) {
+              console.warn('Воздух: ошибка обработки ответа', e);
+              setSig('sig-a', 'na', 'Нет данных', 'Ошибка API воздуха', false);
+            }
+          },
+          function () {
+            if (seqA !== reqSeq.air) return;
+            setSig('sig-a', 'na', 'Нет данных', 'Нет связи', false);
+          }
+        );
 
-        getJson('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json', function (s) {
-          try {
-            if (!s || s.length < 2) return;
-            var kp = parseFloat(s[s.length - 1][1]) || 0;
-            var mLvl = kp >= 5 ? 'bad' : (kp >= 4 ? 'warn' : 'ok');
-            var mText = kp >= 5 ? 'Буря' : (kp >= 4 ? 'Колебания' : 'Тихо');
-            var mTip = mLvl === 'ok'
-              ? ('Kp: ' + kp)
-              : ('Kp: ' + kp + ' · Возможны головные боли — пейте больше воды, избегайте нагрузок');
-            setSig('sig-m', mLvl, mText, mTip, mLvl !== 'ok');
-            fitAll();
-          } catch (e) {}
-        });
+        /* Kp: минутный оценочный индекс NOAA (трёхчасовой отстаёт на часы). */
+        var seqK = ++reqSeq.kp;
+        getJson('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json?_=' + Date.now(),
+          function (s) {
+            if (seqK !== reqSeq.kp) return;
+            try {
+              if (!s || !s.length) throw new Error('пустой ответ');
+              var last = s[s.length - 1];
+              var kp = num(last.estimated_kp);
+              if (!isFinite(kp)) kp = num(last.kp_index);
+              if (!isFinite(kp)) throw new Error('нет Kp');
+              var kpTime = parseUtc(last.time_tag);
+              if (!isFinite(kpTime)) throw new Error('нет времени Kp');
+              if (Date.now() - kpTime > 2 * 3600 * 1000) {
+                setSig('sig-m', 'na', 'Нет данных', 'Kp устарел', false);
+                fitAll();
+                return;
+              }
+              var mLvl = kp >= 5 ? 'bad' : (kp >= 4 ? 'warn' : 'ok');
+              var mText = kp >= 5 ? 'Буря' : (kp >= 4 ? 'Колебания' : 'Тихо');
+              var mTip = 'Kp: ' + kp.toFixed(1) + (kp >= 5 ? ' · слабая геомагнитная буря' : (kp >= 4 ? ' · геомагнитные колебания' : ''));
+              setSig('sig-m', mLvl, mText, mTip, false);
+              fitAll();
+            } catch (e) {
+              console.warn('Kp: ошибка обработки ответа', e);
+              setSig('sig-m', 'na', 'Нет данных', 'Ошибка NOAA', false);
+            }
+          },
+          function () {
+            if (seqK !== reqSeq.kp) return;
+            setSig('sig-m', 'na', 'Нет данных', 'Нет связи', false);
+          }
+        );
       }
 
       document.getElementById('btn-dim').onclick = function () {
@@ -642,8 +933,18 @@
         if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){});
         else if (document.exitFullscreen) document.exitFullscreen();
       };
-
-      window.addEventListener('resize', fitAll);
+      document.addEventListener('fullscreenchange', function () {
+        document.getElementById('btn-fs').textContent = document.fullscreenElement ? 'Окно' : 'Экран';
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { applyAutoNightMode(); refresh(); }
+      });
+      window.addEventListener('online', refresh);
+      if (window.ResizeObserver) {
+        new ResizeObserver(fitAll).observe(document.body);
+      } else {
+        window.addEventListener('resize', fitAll);
+      }
       applyAutoNightMode();
       initBattery();
       refresh();
