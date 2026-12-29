@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Кодру</title>
+  <style>
+    :root {
+      --bg-0: #060911;
+      --bg-1: #0d1322;
+      --glass: rgba(255, 255, 255, 0.06);
+      --glass-strong: rgba(255, 255, 255, 0.1);
+      --edge: rgba(255, 255, 255, 0.14);
+      --ink: #f6f8fc;
+      --muted: #9aa6bc;
+      --sky: #6ec6ff;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --ambient-a: rgba(56, 189, 248, 0.22);
+      --ambient-b: rgba(99, 102, 241, 0.14);
+    }
+    body.warm-ambient {
+      --ambient-a: rgba(251, 146, 60, 0.22);
+      --ambient-b: rgba(244, 63, 94, 0.12);
+    }
+    body.dimmed {
+      --bg-0: #030305; --bg-1: #07070b;
+      --glass: rgba(255, 170, 120, 0.05); --glass-strong: rgba(255, 170, 120, 0.08);
+      --edge: rgba(255, 170, 120, 0.14);
+      --ink: #c99b84; --muted: #78594b; --sky: #d49675;
+      --ok: #5c9472; --warn: #a87432; --bad: #a6443b;
+      --ambient-a: rgba(180, 75, 35, 0.12); --ambient-b: rgba(90, 25, 20, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg-0); color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .canvas {
+      width: 100%; height: 100%; padding: 1.5vmin;
+      display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1.3vmin;
+      background:
+        radial-gradient(ellipse 68% 58% at 14% 24%, var(--ambient-a), transparent 70%),
+        radial-gradient(ellipse 60% 55% at 88% 78%, var(--ambient-b), transparent 72%),
+        linear-gradient(160deg, var(--bg-1) 0%, var(--bg-0) 100%);
+    }
+
+    .bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1.2vmin;
+      padding: 0.85vmin 1.6vmin; border-radius: 16px;
+      background: var(--glass); border: 1px solid var(--edge);
+      font-size: clamp(14px, 2.2vmin, 24px); color: var(--muted);
+    }
+    .bar-l, .bar-r { display: flex; align-items: center; gap: 1.6vmin; flex-wrap: wrap; }
+    .city { color: var(--ink); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; font-size: clamp(16px, 2.6vmin, 28px); }
+    .btn {
+      background: var(--glass-strong); color: var(--ink); border: 1px solid var(--edge);
+      border-radius: 999px; padding: 0.55vmin 1.6vmin; font-size: clamp(13px, 2vmin, 22px); font-weight: 700;
+    }
+
+    .main {
+      min-height: 0; display: grid; grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr); gap: 1.3vmin;
+    }
+    .col { min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1.72fr) minmax(0, 0.58fr); gap: 1.3vmin; }
+
+    /* Hero: centered, large, readable from 2m */
+    .hero {
+      min-height: 0; min-width: 0; overflow: hidden;
+      border-radius: 24px; padding: 2vmin 2.6vmin;
+      background: linear-gradient(145deg, var(--glass-strong), var(--glass)); border: 1px solid var(--edge);
+      display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+      align-items: center; justify-items: center; gap: 2.2vmin;
+    }
+    .hero-l {
+      width: 100%; height: 100%; min-width: 0; min-height: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 1.2vmin; text-align: center;
+    }
+    .hero-top { display: flex; align-items: center; justify-content: center; gap: 2.4vmin; min-width: 0; }
+    .hero-ico {
+      width: clamp(56px, 11vw, 190px); height: clamp(56px, 11vw, 190px);
+      stroke: var(--ink); fill: none; stroke-width: 1.85; flex-shrink: 0;
+    }
+    .temp {
+      font-size: clamp(56px, 12.5vw, 210px);
+      font-weight: 850; line-height: 0.85; letter-spacing: -0.05em; white-space: nowrap;
+      min-width: 0;
+    }
+    .hero-cond {
+      width: 100%;
+      font-size: clamp(34px, 7.2vmin, 78px);
+      font-weight: 800; letter-spacing: -0.015em; color: var(--ink); line-height: 1.04;
+      text-align: center; white-space: normal; overflow-wrap: break-word;
+    }
+    .feels {
+      width: 100%; height: 100%; max-height: 92%;
+      padding: 2.2vmin 2.6vmin; border-radius: 24px;
+      background: rgba(0, 0, 0, 0.28); border: 1px solid var(--edge);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8vmin;
+      text-align: center;
+    }
+    .feels small {
+      display: block; font-size: clamp(16px, 2.6vmin, 30px);
+      color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700;
+    }
+    .feels strong {
+      font-size: clamp(60px, 13.5vmin, 138px);
+      font-weight: 850; color: var(--sky); line-height: 0.95; letter-spacing: -0.04em; white-space: nowrap;
+    }
+
+    .pair { min-height: 0; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3vmin; }
+    .box {
+      min-height: 0; min-width: 0; border-radius: 18px; padding: 0.8vmin 1.4vmin;
+      background: var(--glass); border: 1px solid var(--edge);
+      display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+    }
+    .box-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6vmin; }
+    .tag { font-size: clamp(10px, 1.4vmin, 16px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dot { width: 1.4vmin; height: 1.4vmin; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+    .val { font-size: clamp(32px, 7.2vmin, 74px); font-weight: 850; line-height: 0.92; letter-spacing: -0.04em; white-space: nowrap; }
+    .sub { font-size: clamp(11px, 1.6vmin, 18px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Beaufort marquee inside Wind box */
+    .wind-marquee { position: relative; width: 100%; overflow: hidden; }
+    .wind-track {
+      display: inline-flex; align-items: center; white-space: nowrap;
+      animation: wind-scroll 11s linear infinite;
+    }
+    .wind-track span { padding-right: 3vmin; }
+    @keyframes wind-scroll {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-50%, 0, 0); }
+    }
+
+    .sigs { min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 1.1vmin; }
+    .sig {
+      min-height: 0; min-width: 0; border-radius: 20px; padding: 0 2vmin;
+      background: var(--glass); border: 1px solid var(--edge);
+      display: flex; align-items: center; justify-content: space-between; gap: 1.2vmin;
+    }
+    .sig > div { min-width: 0; flex: 1 1 auto; }
+    .sig .tag { font-size: clamp(11px, 1.8vmin, 20px); }
+    .sig-v { font-size: clamp(26px, 3.6vw, 68px); font-weight: 850; line-height: 1; margin-top: 0.25vmin; white-space: nowrap; }
+    .sig-tip {
+      margin-top: 0.45vmin;
+      font-size: clamp(11px, 1.65vmin, 19px);
+      font-weight: 600;
+      color: var(--muted);
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .sig-tip.marquee span {
+      display: inline-block;
+      padding-left: 100%;
+      animation: sig-scroll 16s linear infinite;
+    }
+    @keyframes sig-scroll {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-100%, 0, 0); }
+    }
+    .chk {
+      width: 6vmin; height: 6vmin; border-radius: 17px;
+      display: grid; place-items: center; font-size: clamp(18px, 3.4vmin, 36px); font-weight: 900; color: var(--bg-0); flex-shrink: 0;
+    }
+
+    .ok { background: linear-gradient(150deg, rgba(52, 211, 153, 0.18), var(--glass)); border-color: rgba(52, 211, 153, 0.38); color: var(--ok); }
+    .ok .chk { background: var(--ok); } .ok .dot { background: var(--ok); }
+    .warn { background: linear-gradient(150deg, rgba(251, 191, 36, 0.2), var(--glass)); border-color: rgba(251, 191, 36, 0.42); color: var(--warn); }
+    .warn .chk { background: var(--warn); } .warn .dot { background: var(--warn); }
+    .bad { background: linear-gradient(150deg, rgba(248, 113, 113, 0.22), var(--glass)); border-color: rgba(248, 113, 113, 0.45); color: var(--bad); }
+    .bad .chk { background: var(--bad); } .bad .dot { background: var(--bad); }
+    .na { color: var(--muted); } .na .dot { background: var(--muted); }
+
+    /* Bottom Road & Weather Risk Banner (replaces news ticker) */
+    .road-bar {
+      border-radius: 20px; background: var(--glass); border: 1px solid var(--edge);
+      overflow: hidden; display: flex; align-items: center; min-height: clamp(72px, 11.5vmin, 124px);
+    }
+    .road-badge {
+      flex-shrink: 0; padding: 0 2.6vmin; align-self: stretch; display: flex; align-items: center; justify-content: center;
+      background: var(--glass-strong); border-right: 1px solid var(--edge);
+      font-weight: 850; font-size: clamp(20px, 3.5vmin, 38px); text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .road-bar.ok .road-badge { color: var(--ok); }
+    .road-bar.warn .road-badge { color: var(--warn); }
+    .road-bar.bad .road-badge { color: var(--bad); }
+    .road-body {
+      flex: 1; min-width: 0; padding: 0 2.4vmin;
+      display: flex; align-items: center; justify-content: space-between; gap: 2vmin;
+    }
+    .road-main {
+      font-size: clamp(24px, 4.3vmin, 46px);
+      font-weight: 800; color: var(--ink); line-height: 1.08;
+      white-space: nowrap; overflow: hidden; flex: 1 1 auto; min-width: 0;
+    }
+    .road-track { display: inline-flex; white-space: nowrap; }
+    .road-track span { padding-right: 6vmin; }
+    .road-track span + span { display: none; }
+    .road-track.run { animation: wind-scroll 14s linear infinite; }
+    .road-track.run span + span { display: inline; }
+    .road-sub {
+      flex-shrink: 0;
+      font-size: clamp(18px, 3.1vmin, 34px);
+      font-weight: 750; color: var(--muted); white-space: nowrap;
+    }
+
+    @media (orientation: portrait) {
+      .canvas { padding: 1.4vmin; gap: 1.2vmin; }
+      .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 0.92fr); gap: 1.2vmin; }
+      .col:first-child { grid-template-rows: minmax(0, 1.55fr) minmax(0, 0.55fr); gap: 1.2vmin; }
+      .col:last-child { grid-template-rows: minmax(0, 0.88fr) minmax(0, 0.58fr); gap: 1.2vmin; }
+      .hero { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); padding: 1.6vmin 2vmin; gap: 1.6vmin; }
+      .hero-ico { width: 22vw; height: 22vw; max-width: 170px; max-height: 170px; }
+      .temp { font-size: clamp(84px, 23vw, 190px); }
+      .hero-cond { font-size: clamp(28px, 7.2vw, 56px); }
+      .feels { max-height: 100%; padding: 1.8vmin 2vmin; }
+      .feels small { font-size: clamp(14px, 3.2vw, 24px); }
+      .feels strong { font-size: clamp(50px, 12.5vw, 102px); }
+      .box { padding: 0.7vmin 1.2vmin; }
+      .val { font-size: clamp(30px, 7.6vw, 62px); }
+      .sub, .tag { font-size: clamp(10px, 1.8vw, 16px); }
+      .sigs { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1vmin; }
+      .sig { flex-direction: column; justify-content: center; text-align: center; padding: 0.8vmin; gap: 0.4vmin; }
+      .sig .tag { font-size: clamp(12px, 2.5vw, 22px); }
+      .sig-v { font-size: clamp(28px, 7.2vw, 56px); margin-top: 0; }
+      .chk { display: none; }
+      .road-bar { min-height: clamp(76px, 12.5vmin, 126px); }
+      .road-badge { font-size: clamp(18px, 4.6vw, 30px); padding: 0 3.2vw; }
+      .road-body { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.3vmin; padding: 0.8vmin 2.4vw; }
+      .road-main { font-size: clamp(22px, 5.6vw, 36px); width: 100%; }
+      .road-sub { font-size: clamp(15px, 3.8vw, 24px); }
+    }
+  </style>
+<style>
+ .sig.ok,.box.ok{background:var(--glass);border-color:var(--edge)}
+ .box.ok .val,.sig.ok .sig-v{color:var(--ink)}
+ .sig .tag{font-size:clamp(13px,2.1vmin,24px)} .tag{font-size:clamp(12px,1.9vmin,20px)}
+ .sig-tip{font-size:clamp(15px,2.6vmin,28px);color:var(--ink);opacity:.8} .sub{font-size:clamp(14px,2.4vmin,26px)}
+ .feels strong{font-size:clamp(48px,11vmin,112px)}
+ body.dimmed{--ink:#a8644a;--muted:#6b4335;--sky:#b06a48;--ok:#8a5a45;--warn:#a8662c;--bad:#a83c30}
+ body.dimmed .ok .chk{background:#5a3a2d}
+
+ /* Горизонтальный режим: та же сетка, крупнее содержимое */
+ @media (orientation: landscape) {
+  .bar{font-size:clamp(16px,2.7vmin,30px)}
+  .hero{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);padding:1.6vmin 2vmin;gap:1.6vmin}
+  .hero-l{gap:1.4vmin}
+  .hero-top{flex-direction:column;gap:1vmin;width:100%}
+  .hero-ico{width:13vmin;height:13vmin}
+  .temp{width:100%;font-size:clamp(90px,25vmin,300px)}
+  .hero-cond{font-size:clamp(30px,8vmin,96px)}
+  .feels{max-height:100%;padding:1.6vmin 1.4vmin;gap:2vmin}
+  .feels small{font-size:clamp(15px,2.8vmin,34px);letter-spacing:0}
+  .feels strong{width:100%;font-size:clamp(52px,12.5vmin,150px)}
+  .sig{position:relative;padding:.6vmin 2vmin}
+  .sig .tag{font-size:clamp(14px,2.5vmin,30px)}
+  .sig-v{font-size:clamp(32px,6.7vmin,80px);margin-top:.5vmin}
+  .sig-tip,.sig-tip.marquee{font-size:clamp(16px,2.6vmin,32px);line-height:1.12;white-space:normal;opacity:.9}
+  .sig-tip.marquee span{display:inline;padding-left:0;animation:none}
+  .sig .chk{position:absolute;top:1vmin;right:1.3vmin;width:8vmin;height:3.2vmin;border-radius:1.6vmin;font-size:clamp(13px,2.3vmin,28px)}
+  .box .tag{font-size:clamp(13px,2.2vmin,26px)}
+  .val{font-size:clamp(40px,9.6vmin,116px)}
+  .sub{font-size:clamp(16px,3vmin,36px);line-height:1.1}
+  .road-main{font-size:clamp(26px,5vmin,60px)}
+ }
+</style></head>
+<body>
+  <div class="canvas">
+    <header class="bar">
+      <div class="bar-l">
+        <span class="city">Кодру</span>
+        <span id="sun">↑ --:-- · ↓ --:--</span>
+        <span id="sync">обн. --:--</span>
+      </div>
+      <div class="bar-r">
+        <button class="btn" id="btn-dim" type="button">Ночь</button>
+        <button class="btn" id="btn-fs" type="button">Экран</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="col">
+        <div class="hero">
+          <div class="hero-l">
+            <div class="hero-top">
+              <svg class="hero-ico" id="w-ico" viewBox="0 0 24 24"></svg>
+              <div class="temp" id="w-temp">--°</div>
+            </div>
+            <div class="hero-cond" id="w-cond">--</div>
+          </div>
+          <div class="feels"><small>Ощущается</small><strong id="w-feels">--°</strong></div>
+        </div>
+        <div class="pair">
+          <div class="box ok" id="box-hum">
+            <div class="box-top"><span class="tag">Влажность</span><span class="dot"></span></div>
+            <div class="val" id="v-hum">--%</div>
+            <div class="sub" id="s-hum">Норма</div>
+          </div>
+          <div class="box ok" id="box-wind">
+            <div class="box-top"><span class="tag">Ветер · Бофорт</span><span class="dot"></span></div>
+            <div class="val wind-marquee">
+              <div class="wind-track" id="wind-track">
+                <span id="v-wind">Ожидание</span>
+                <span id="v-wind-dup">Ожидание</span>
+              </div>
+            </div>
+            <div class="sub" id="s-wind">0 м/с</div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="col">
+        <div class="sigs">
+          <div class="sig ok" id="sig-p">
+            <div><div class="tag">Давление</div><div class="sig-v">Норма</div><div class="sig-tip"><span>-- мм рт. ст.</span></div></div>
+            <div class="chk">✓</div>
+          </div>
+          <div class="sig ok" id="sig-a">
+            <div><div class="tag">Воздух</div><div class="sig-v">Чисто</div><div class="sig-tip"><span>PM2.5: --</span></div></div>
+            <div class="chk">✓</div>
+          </div>
+          <div class="sig ok" id="sig-m">
+            <div><div class="tag">Магнитка</div><div class="sig-v">Тихо</div><div class="sig-tip"><span>Kp: --</span></div></div>
+            <div class="chk">✓</div>
+          </div>
+        </div>
+        <div class="pair">
+          <div class="box ok" id="box-rain">
+            <div class="box-top"><span class="tag">Осадки</span><span class="dot"></span></div>
+            <div class="val" id="v-rain">--%</div>
+            <div class="sub" id="s-rain">Сухо</div>
+          </div>
+          <div class="box na" id="box-bat">
+            <div class="box-top"><span class="tag">Батарея</span><span class="dot"></span></div>
+            <div class="val" id="v-bat">Н/Д</div>
+            <div class="sub" id="s-bat">Н/Д</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="road-bar ok" id="road-bar" aria-label="Состояние дорог и видимости">
+      <div class="road-badge" id="road-badge">Дороги</div>
+      <div class="road-body">
+        <div class="road-main" id="road-main"><div class="road-track" id="road-track"><span>Ожидание данных</span><span aria-hidden="true">Ожидание данных</span></div></div>
+        <div class="road-sub" id="road-sub">--</div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      /* Район, координаты намеренно округлены (~1 км) */
+      var LAT = 46.99, LON = 28.80;
+
+      var ICONS = {
+        clear: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4l1.4-1.4"/>',
+        cloud: '<path d="M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z"/>',
+        rain: '<path d="M16 13v8m-4-6v6m-4-8v8M19 10.5A7 7 0 106.3 15H19z"/>',
+        snow: '<path d="M12 2v20M5 17l14-4M19 17L5 13M12 12l4-4m-4 4l-4 4"/>',
+        storm: '<path d="M19 10.5A7 7 0 106.3 15H19zM13 11l-4 6h4l-1 5 6-7h-4l2-4z"/>'
+      };
+      var WMO_LABELS = {
+        0: 'Ясно', 1: 'Малооблачно', 2: 'Переменно', 3: 'Пасмурно',
+        45: 'Туман', 48: 'Изморозь', 51: 'Слабая морось', 53: 'Морось',
+        55: 'Сильная морось', 56: 'Ледяная морось', 57: 'Сильная ледяная морось',
+        61: 'Небольшой дождь', 63: 'Дождь', 65: 'Сильный дождь',
+        66: 'Ледяной дождь', 67: 'Сильный ледяной дождь',
+        71: 'Небольшой снег', 73: 'Снег', 75: 'Сильный снег', 77: 'Снежная крупа',
+        80: 'Небольшой ливень', 81: 'Ливень', 82: 'Сильный ливень',
+        85: 'Снегопад', 86: 'Сильный снегопад',
+        95: 'Гроза', 96: 'Гроза с градом', 99: 'Сильная гроза с градом'
+      };
+
+      /* null/undefined/'' — это «нет значения», а не 0. Number(null) === 0,
+         поэтому все числовые поля из API прогоняем через num(). */
+      function num(v) {
+        if (v === null || v === undefined || v === '') return NaN;
+        var n = Number(v);
+        return isFinite(n) ? n : NaN;
+      }
+
+      /* Open-Meteo отдаёт время без смещения (местное для точки). Пересчитываем
+         в настоящий epoch по utc_offset_seconds, чтобы окна времени не зависели
+         от часового пояса планшета. */
+      function parseLocal(iso, offsetSec) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso));
+        if (!m) return NaN;
+        var t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+        return t - (isFinite(offsetSec) ? offsetSec * 1000 : 0);
+      }
+      function parseUtc(iso) {
+        var s = String(iso);
+        if (!/([zZ]|[+-]\d{2}:?\d{2})$/.test(s)) s += 'Z';
+        return Date.parse(s);
+      }
+      function hourIndexAt(hourly, off, nowMs) {
+        if (!hourly || !hourly.time) return -1;
+        var best = -1, bestT = -Infinity;
+        for (var i = 0; i < hourly.time.length; i++) {
+          var t = parseLocal(hourly.time[i], off);
+          if (!isFinite(t)) continue;
+          if (t <= nowMs && t > bestT) { best = i; bestT = t; }
+        }
+        return best;
+      }
+      /* Индексы текущего часа и следующих count−1 часов. */
+      function upcomingIdx(hourly, off, nowMs, count) {
+        var out = [];
+        if (!hourly || !hourly.time || !hourly.time.length) return out;
+        for (var i = 0; i < hourly.time.length && out.length < count; i++) {
+          var t = parseLocal(hourly.time[i], off);
+          if (!isFinite(t)) continue;
+          if (t + 3600 * 1000 <= nowMs) continue;
+          out.push(i);
+        }
+        return out;
+      }
+      function fmtTime(ms, off) {
+        var d = new Date(ms + (isFinite(off) ? off : 0) * 1000);
+        return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes());
+      }
+      function ageText(ms) {
+        if (!isFinite(ms) || ms < 60000) return 'только что';
+        var m = Math.floor(ms / 60000);
+        if (m < 60) return m + ' мин назад';
+        var h = Math.floor(m / 60);
+        if (h < 24) return h + ' ч назад';
+        return Math.floor(h / 24) + ' дн назад';
+      }
+      /* Точка росы по Магнусу — запасной вариант, если API её не прислал. */
+      function dewPointFrom(t, rh) {
+        var a = 17.62, b = 243.12;
+        var g = Math.log(rh / 100) + a * t / (b + t);
+        return b * g / (a - g);
+      }
+
+      function beaufortFromMs(ms) {
+        var v = Math.max(0, Number(ms) || 0);
+        if (v < 0.3) return { b: 0, name: 'Штиль' };
+        if (v < 1.6) return { b: 1, name: 'Тихий ветер' };
+        if (v < 3.4) return { b: 2, name: 'Лёгкий ветер' };
+        if (v < 5.5) return { b: 3, name: 'Слабый ветер' };
+        if (v < 8.0) return { b: 4, name: 'Умеренный ветер' };
+        if (v < 10.8) return { b: 5, name: 'Свежий ветер' };
+        if (v < 13.9) return { b: 6, name: 'Сильный ветер' };
+        if (v < 17.2) return { b: 7, name: 'Крепкий ветер' };
+        if (v < 20.8) return { b: 8, name: 'Очень крепкий ветер' };
+        if (v < 24.5) return { b: 9, name: 'Шторм' };
+        if (v < 28.5) return { b: 10, name: 'Сильный шторм' };
+        if (v < 32.7) return { b: 11, name: 'Жестокий шторм' };
+        return { b: 12, name: 'Ураган' };
+      }
+
+      function pickIcon(c, isFog) {
+        if ([51,53,55,56,57,61,63,65,66,67,80,81,82].indexOf(c) !== -1) return 'rain';
+        if ([71,73,75,77,85,86].indexOf(c) !== -1) return 'snow';
+        if ([95,96,99].indexOf(c) !== -1) return 'storm';
+        if (isFog || [1,2,3,45,48].indexOf(c) !== -1) return 'cloud';
+        return 'clear';
+      }
+
+      /* Что падает прямо сейчас: '' | 'rain' | 'snow'. Код и количество из current. */
+      function fallingNow(c) {
+        var code = num(c.weather_code), p = num(c.precipitation), sn = num(c.snowfall), t = num(c.temperature_2m);
+        if (SNOW_CODES.indexOf(code) !== -1 || (isFinite(sn) && sn > 0)) return 'snow';
+        if (LIQUID_CODES.indexOf(code) !== -1 || FREEZING_CODES.indexOf(code) !== -1) return 'rain';
+        if (isFinite(p) && p > 0) return isFinite(t) && t <= 0.5 ? 'snow' : 'rain';
+        return '';
+      }
+
+      /* Туман/дымка. Модельная видимость ненадёжна: 23.12.2026 она давала 11 км,
+         когда за окном был густой туман (T−Td 0.6°, влажность 96%), а почасовой
+         код на тот же час — 45. Поэтому главные сигналы — насыщение воздуха
+         (T−Td, влажность) и коды 45/48 (текущий и почасовой), видимость — один из. */
+      function fogState(c, hourlyCode) {
+        var temp = num(c.temperature_2m);
+        var hum = num(c.relative_humidity_2m);
+        var dew = num(c.dew_point_2m);
+        if (!isFinite(dew) && isFinite(temp) && isFinite(hum) && hum > 0 && hum <= 100) dew = dewPointFrom(temp, hum);
+        var vis = num(c.visibility);
+        if (!isFinite(vis)) vis = null;
+        var code = num(c.weather_code);
+        var hCode = num(hourlyCode);
+        var spread = (isFinite(temp) && isFinite(dew)) ? temp - dew : null;
+        var wetNow = fallingNow(c) !== '';
+        var fogByDew = !wetNow && spread !== null && ((spread <= 1.0 && hum >= 95) || (spread <= 0.5 && hum >= 92));
+        var mistByDew = !wetNow && spread !== null && spread <= 1.5 && hum >= 90;
+        var fogByCode = code === 45 || code === 48 || hCode === 45 || hCode === 48;
+        var fog = fogByCode || (vis !== null && vis <= 1000) || fogByDew;
+        var mist = !fog && ((vis !== null && vis <= 5000) || mistByDew);
+        return { fog: fog, mist: mist, spread: spread, temp: temp, dew: dew, hum: hum };
+      }
+
+      function condText(c, hourlyCode) {
+        var st = fogState(c, hourlyCode);
+        var temp = num(c.temperature_2m);
+        var code = num(c.weather_code);
+        var hCode = num(hourlyCode);
+        var fall = fallingNow(c);
+        if (fall) {
+          var known = SNOW_CODES.indexOf(code) !== -1 || LIQUID_CODES.indexOf(code) !== -1 || FREEZING_CODES.indexOf(code) !== -1;
+          return (known ? WMO_LABELS[code] : (fall === 'snow' ? 'Снег' : 'Дождь')) + (st.fog ? ' · туман' : '');
+        }
+        if (st.fog) return (temp <= 0.5 || code === 48 || hCode === 48) ? 'Туман · риск изморози' : 'Туман';
+        if (st.mist) return 'Дымка';
+        return WMO_LABELS[code] || '--';
+      }
+
+      function p2(n) { return n < 10 ? '0' + n : String(n); }
+      /* Время в ответе уже местное для точки — просто берём ЧЧ:ММ из строки. */
+      function hm(iso) {
+        var m = /T(\d{2}):(\d{2})/.exec(String(iso));
+        return m ? m[1] + ':' + m[2] : '--:--';
+      }
+      function setCls(id, base, cls) { var el = document.getElementById(id); if (el) el.className = base + ' ' + cls; }
+      function setSig(id, cls, text, tip, useMarquee) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.className = 'sig ' + cls;
+        var v = el.querySelector('.sig-v');
+        if (v) v.textContent = text;
+        var chk = el.querySelector('.chk');
+        if (chk) chk.textContent = cls === 'ok' ? '✓' : (cls === 'warn' ? '!' : '✕');
+        var tipEl = el.querySelector('.sig-tip');
+        if (tipEl) {
+          tipEl.className = useMarquee ? 'sig-tip marquee' : 'sig-tip';
+          var sp = tipEl.querySelector('span');
+          if (sp) sp.textContent = tip || '';
+        }
+      }
+
+      function fitText(selector) {
+        var list = document.querySelectorAll(selector);
+        for (var i = 0; i < list.length; i++) {
+          var el = list[i];
+          el.style.fontSize = '';
+          var size = parseFloat(getComputedStyle(el).fontSize);
+          while (el.scrollWidth > el.clientWidth + 1 && size > 14) {
+            size -= 2;
+            el.style.fontSize = size + 'px';
+          }
+        }
+      }
+
+      /* Строка дорог едет, только если не помещается целиком. */
+      function fitRoad() {
+        var box = document.getElementById('road-main');
+        var track = document.getElementById('road-track');
+        var sp = track.querySelector('span');
+        var full = sp.getBoundingClientRect().width;
+        var pad = parseFloat(getComputedStyle(sp).paddingRight) || 0;
+        var run = full - pad > box.clientWidth + 1;
+        track.classList.toggle('run', run);
+        track.style.animationDuration = run ? Math.max(8, Math.round(full / 55)) + 's' : '';
+      }
+
+      function fitAll() {
+        fitRoad();
+        fitText('.temp, .feels strong, .val:not(.wind-marquee), .sig-v, .sub');
+        /* Длинное название погоды ужимаем, чтобы блок не обрезало */
+        var hl = document.querySelector('.hero-l'), hc = document.getElementById('w-cond');
+        hc.style.fontSize = '';
+        var hs = parseFloat(getComputedStyle(hc).fontSize), top = document.querySelector('.hero-top');
+        while (hs > 22 && (top.offsetHeight + hc.offsetHeight + 14 > hl.clientHeight || hc.scrollWidth > hc.clientWidth + 1)) {
+          hs -= 2; hc.style.fontSize = hs + 'px';
+        }
+      }
+
+      function getText(url, cb, err) {
+        try {
+          var x = new XMLHttpRequest();
+          x.open('GET', url, true);
+          x.timeout = 9000;
+          x.onload = function () { if (x.status >= 200 && x.status < 300) cb(x.responseText); else if (err) err(); };
+          x.onerror = x.ontimeout = function () { if (err) err(); };
+          x.send();
+        } catch (e) { if (err) err(); }
+      }
+      function getJson(url, cb, err) {
+        getText(url, function (t) { try { cb(JSON.parse(t)); } catch (e) { if (err) err(); } }, err);
+      }
+
+      var FREEZING_CODES = [56, 57, 66, 67];
+      var SNOW_CODES = [71, 73, 75, 77, 85, 86];
+      var LIQUID_CODES = [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99];
+
+      /* Оценка дороги, тумана и осадков на ближайшие 6 часов.
+         Явные явления важнее расчётного риска (снег — это снег, а не «гололёд»).
+         «Гололёд» — только если осадки идут сейчас или были за последние 3 часа;
+         одна лишь влажность при минусе — это риск изморози, а не корка. */
+      function updateRoadBanner(c, w, off, nowMs) {
+        var hourly = (w && w.hourly) || null;
+        var hIdx = hourIndexAt(hourly, off, nowMs);
+        var hCodeNow = (hIdx >= 0 && hourly.weather_code) ? num(hourly.weather_code[hIdx]) : NaN;
+        var st = fogState(c, hCodeNow);
+        var temp = st.temp;
+        var code = num(c.weather_code);
+        var precipNow = num(c.precipitation);
+        var snowfallNow = num(c.snowfall);
+
+        var freezingNow = FREEZING_CODES.indexOf(code) !== -1;
+        var snowNow = SNOW_CODES.indexOf(code) !== -1 || (isFinite(snowfallNow) && snowfallNow > 0);
+        var liquidNow = LIQUID_CODES.indexOf(code) !== -1;
+        var hasPrecipNow = (isFinite(precipNow) && precipNow > 0) || (isFinite(snowfallNow) && snowfallNow > 0);
+
+        /* Осадки за последние 3 часа: массив уже приходит благодаря past_hours=12 */
+        var recentPrecip = 0, recentSnow = 0, longPrecip = 0;
+        if (hourly && hourly.time && hourly.precipitation) {
+          for (var ri = 0; ri < hourly.time.length; ri++) {
+            var rt = parseLocal(hourly.time[ri], off);
+            if (!isFinite(rt) || rt > nowMs || rt <= nowMs - 12 * 3600 * 1000) continue;
+            var rp = num(hourly.precipitation[ri]);
+            if (isFinite(rp)) longPrecip += rp;
+            if (rt <= nowMs - 3 * 3600 * 1000) continue;
+            if (isFinite(rp)) recentPrecip += rp;
+            if (hourly.snowfall) {
+              var rs = num(hourly.snowfall[ri]);
+              if (isFinite(rs)) recentSnow += rs;
+            }
+          }
+        }
+        var recentWet = recentPrecip >= 0.1;
+        var recentSnowy = recentSnow > 0;
+
+        /* Снег, лежащий на земле (по модели, порог 1 см) */
+        var depth = num(c.snow_depth);
+        var lyingSnow = isFinite(depth) && depth >= 0.01;
+        if (!lyingSnow && hIdx >= 0 && hourly.snow_depth) {
+          var sd = num(hourly.snow_depth[hIdx]);
+          if (isFinite(sd) && sd >= 0.01) lyingSnow = true;
+        }
+
+        var cold = isFinite(temp) && temp <= 1.5 && temp >= -6.0;
+        var iceRisk = cold && (liquidNow || hasPrecipNow || recentWet);
+        var frostRisk = !iceRisk && isFinite(temp) && temp <= 0.5 && st.hum >= 84 && st.spread !== null && st.spread <= 1.8;
+        var snowy = snowNow || lyingSnow || (recentSnowy && isFinite(temp) && temp <= 1.5);
+        /* Датчика на дороге нет: сырость оцениваем по воздуху.
+           При влажности от 80% асфальт после дождя сохнет долго (окно 12 ч),
+           от 85% уже не утверждаем, что сухо. */
+        var humid = isFinite(st.hum) && st.hum >= 85;
+        var damp = st.fog || (isFinite(st.hum) && (st.hum >= 93 || (st.hum >= 80 && longPrecip >= 0.1)));
+        var visN = num(c.visibility);
+        var noData = !isFinite(temp) && !isFinite(code) && st.spread === null && !isFinite(st.hum) && !isFinite(precipNow) && !isFinite(visN);
+
+        /* Ближайшие 6 часов: первый час с осадками по вероятности или количеству */
+        var nextPrecipText = 'Нет данных';
+        var upcomingIceOrSnow = false;
+        if (hourly && hourly.time) {
+          var idxs = upcomingIdx(hourly, off, nowMs, 6);
+          var valid = 0, firstHit = -1;
+          for (var k = 0; k < idxs.length; k++) {
+            var i = idxs[k];
+            var hProb = hourly.precipitation_probability ? num(hourly.precipitation_probability[i]) : NaN;
+            var hPrecip = hourly.precipitation ? num(hourly.precipitation[i]) : NaN;
+            if (!isFinite(hProb) && !isFinite(hPrecip)) continue;
+            valid++;
+            if (firstHit === -1 && ((isFinite(hProb) && hProb >= 45) || (isFinite(hPrecip) && hPrecip >= 0.2))) firstHit = i;
+          }
+          if (firstHit !== -1) {
+            var hTemp = hourly.temperature_2m ? num(hourly.temperature_2m[firstHit]) : NaN;
+            if (!isFinite(hTemp)) hTemp = temp;
+            var hCode = hourly.weather_code ? num(hourly.weather_code[firstHit]) : NaN;
+            var hSnow = hourly.snowfall ? num(hourly.snowfall[firstHit]) : NaN;
+            var label;
+            if (FREEZING_CODES.indexOf(hCode) !== -1) label = 'Ледяной дождь';
+            else if (SNOW_CODES.indexOf(hCode) !== -1 || (isFinite(hSnow) && hSnow > 0)) label = 'Снег';
+            else if (isFinite(hTemp) && hTemp <= 0.5) label = 'Снег';
+            else label = 'Дождь';
+            if (FREEZING_CODES.indexOf(hCode) !== -1 || (isFinite(hTemp) && hTemp <= 1.5)) upcomingIceOrSnow = true;
+            nextPrecipText = firstHit === idxs[0]
+              ? (label + ' в ближайший час')
+              : (label + ' с ' + hm(hourly.time[firstHit]));
+          } else if (idxs.length === 6 && valid === 6) {
+            nextPrecipText = 'Без осадков 6 ч';
+          }
+        }
+
+        var fallRoad = fallingNow(c);
+        if (fallRoad) nextPrecipText = fallRoad === 'snow' ? 'Снег идёт' : 'Дождь идёт';
+
+        var parts = [];
+        var level = 'ok';
+
+        if (noData) {
+          parts.push('Нет данных');
+        } else if (freezingNow) {
+          parts.push('Гололёд (корка)');
+          level = 'bad';
+        } else if (snowNow) {
+          parts.push('Покрытие: снег');
+          level = 'bad';
+        } else if (snowy) {
+          parts.push('Покрытие: снег');
+          level = 'bad';
+        } else if (iceRisk) {
+          parts.push(temp > 0 ? 'Возможен гололёд' : 'Гололёд (корка)');
+          level = 'bad';
+        } else if (liquidNow || hasPrecipNow || recentWet) {
+          parts.push('Покрытие: мокро');
+          level = 'warn';
+        } else if (frostRisk) {
+          parts.push('Риск изморози');
+          level = 'warn';
+        } else if (damp) {
+          parts.push(temp <= 0.5 ? 'Риск изморози' : 'Покрытие: влажно');
+          level = 'warn';
+        } else if (humid) {
+          parts.push(temp <= 0.5 ? 'Возможна изморозь' : 'Покрытие: местами влажно');
+        } else {
+          parts.push('Покрытие: сухо');
+        }
+
+        if (st.fog) {
+          parts.push(temp <= 0.5 ? 'Туман / изморозь' : 'Туман');
+          if (level !== 'bad') level = 'bad';
+        } else if (st.mist) {
+          parts.push('Дымка');
+          if (level === 'ok') level = 'warn';
+        } else if (isFinite(visN) && visN > 5000) {
+          parts.push('Видимость: норма');
+        }
+
+        if (upcomingIceOrSnow && level === 'ok') level = 'warn';
+
+        var bar = document.getElementById('road-bar');
+        var badge = document.getElementById('road-badge');
+        var mainEl = document.getElementById('road-main');
+        var subEl = document.getElementById('road-sub');
+
+        if (bar) bar.className = 'road-bar ' + level;
+        if (badge) badge.textContent = level === 'bad' ? 'Риск' : (level === 'warn' ? 'Внимание' : 'Дороги');
+        if (mainEl) {
+          var rs2 = mainEl.querySelectorAll('span');
+          for (var q = 0; q < rs2.length; q++) rs2[q].textContent = parts.join(' · ');
+        }
+        if (subEl) subEl.textContent = nextPrecipText;
+      }
+
+      /* Auto night mode: 00:00-05:59 with manual override */
+      var NIGHT_KEY = 'md_night_override_v2';
+      function getOverride() { try { return localStorage.getItem(NIGHT_KEY); } catch (e) { return null; } }
+      function setOverride(v) {
+        try { if (v) localStorage.setItem(NIGHT_KEY, v); else localStorage.removeItem(NIGHT_KEY); } catch (e) {}
+      }
+      function setDimmed(state) { document.body.classList.toggle('dimmed', Boolean(state)); }
+      var lastInWindow = null;
+      function applyAutoNightMode() {
+        var h = new Date().getHours();
+        var inWindow = h >= 0 && h < 6;
+        if (lastInWindow !== null && lastInWindow !== inWindow) {
+          setOverride(null);
+        }
+        lastInWindow = inWindow;
+        var ov = getOverride();
+        if (ov === 'on') setDimmed(true);
+        else if (ov === 'off') setDimmed(false);
+        else setDimmed(inWindow);
+      }
+
+      function initBattery() {
+        if (!navigator.getBattery) return;
+        try {
+          navigator.getBattery().then(function (b) {
+            function up() {
+              var v = Math.round(b.level * 100);
+              var c = v <= 15 ? 'bad' : (v <= 50 ? 'warn' : 'ok');
+              setCls('box-bat', 'box', c);
+              document.getElementById('v-bat').textContent = v + '%';
+              document.getElementById('s-bat').textContent = b.charging ? 'Заряд' : 'Разряд';
+            }
+            up(); b.addEventListener('levelchange', up); b.addEventListener('chargingchange', up);
+          }, function () {});
+        } catch (e) {}
+      }
+
+      function saveCache(key, data) {
+        try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: data })); } catch (e) {}
+      }
+      function loadCache(key) {
+        try {
+          var raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+      }
+
+      function applyWeather(w, isStale, savedAt) {
+        if (!w || !w.current) return false;
+        var c = w.current;
+        var off = num(w.utc_offset_seconds);
+        if (!isFinite(off)) off = 0;
+        var nowMs = Date.now();
+        var hourly = w.hourly || null;
+        var hIdx = hourIndexAt(hourly, off, nowMs);
+        var hCodeNow = (hIdx >= 0 && hourly.weather_code) ? num(hourly.weather_code[hIdx]) : NaN;
+
+        var tempN = num(c.temperature_2m);
+        var temp = isFinite(tempN) ? Math.round(tempN) : NaN;
+        var cond = condText(c, hCodeNow);
+        var isFog = cond.indexOf('Туман') === 0 || cond === 'Дымка';
+        var codeNow = num(c.weather_code);
+        document.body.classList.toggle('warm-ambient', isFinite(temp) && temp >= 12);
+        var fallNow = fallingNow(c);
+        var iconKey = pickIcon(isFinite(codeNow) ? codeNow : 3, isFog);
+        if (fallNow && ['rain', 'snow', 'storm'].indexOf(iconKey) === -1) iconKey = fallNow;
+        document.getElementById('w-ico').innerHTML = ICONS[iconKey];
+        document.getElementById('w-temp').textContent = isFinite(temp) ? temp + '°' : '--°';
+        document.getElementById('w-cond').textContent = cond;
+        var feelsN = num(c.apparent_temperature);
+        document.getElementById('w-feels').textContent = isFinite(feelsN) ? Math.round(feelsN) + '°' : '--°';
+
+        var humN = num(c.relative_humidity_2m);
+        if (isFinite(humN)) {
+          var hum = Math.round(humN);
+          setCls('box-hum', 'box', hum < 30 || hum > 90 ? 'warn' : 'ok');
+          document.getElementById('v-hum').textContent = hum + '%';
+          document.getElementById('s-hum').textContent = hum < 40 ? 'Сухо' : (hum > 90 ? 'Очень сыро' : (hum > 70 ? 'Влажно' : 'Комфорт'));
+        } else {
+          setCls('box-hum', 'box', 'na');
+          document.getElementById('v-hum').textContent = '--%';
+          document.getElementById('s-hum').textContent = 'Нет данных';
+        }
+
+        var windN = num(c.wind_speed_10m);
+        var gustN = num(c.wind_gusts_10m);
+        if (isFinite(windN)) {
+          var bf = beaufortFromMs(windN);
+          setCls('box-wind', 'box', bf.b >= 6 ? 'bad' : (bf.b >= 4 ? 'warn' : 'ok'));
+          document.getElementById('v-wind').textContent = bf.name;
+          document.getElementById('v-wind-dup').textContent = bf.name;
+          var windSub = windN.toFixed(1) + ' м/с · ' + bf.b + ' б.';
+          if (isFinite(gustN) && gustN >= windN + 3) windSub += ' · пор. ' + Math.round(gustN);
+          document.getElementById('s-wind').textContent = windSub;
+        } else {
+          setCls('box-wind', 'box', 'na');
+          document.getElementById('v-wind').textContent = '--';
+          document.getElementById('v-wind-dup').textContent = '--';
+          document.getElementById('s-wind').textContent = 'Нет данных';
+        }
+
+        /* Давление: только на уровне моря. surface_pressure не подставляем —
+           для высоты ~200 м это минус ~25 мм рт. ст. и ложное «Низкое». */
+        var msl = num(c.pressure_msl);
+        if (isFinite(msl)) {
+          var mmhg = Math.round(msl * 0.75006);
+          var pTrend = '';
+          if (hourly && hourly.time && hourly.pressure_msl) {
+            var targetMs = nowMs - 3 * 3600 * 1000;
+            var bestIdx = -1, bestDiff = 1e12;
+            for (var pi = 0; pi < hourly.time.length; pi++) {
+              var pt = parseLocal(hourly.time[pi], off);
+              if (!isFinite(pt)) continue;
+              var diff = Math.abs(pt - targetMs);
+              if (diff < bestDiff) { bestDiff = diff; bestIdx = pi; }
+            }
+            if (bestIdx !== -1 && bestDiff <= 90 * 60 * 1000) {
+              var oldMsl = num(hourly.pressure_msl[bestIdx]);
+              if (isFinite(oldMsl)) {
+                /* тренд считаем по сырым значениям, округляем уже разницу */
+                var delta = Math.round((msl - oldMsl) * 0.75006);
+                if (delta >= 2) pTrend = ' ↗ +' + delta;
+                else if (delta <= -2) pTrend = ' ↘ ' + delta;
+                else pTrend = ' →';
+              }
+            }
+          }
+          var pLvl = (mmhg > 768 || mmhg < 748) ? 'warn' : 'ok';
+          var pText = mmhg > 768 ? 'Высокое' : (mmhg < 748 ? 'Низкое' : 'Норма');
+          var pTip = mmhg + ' мм рт. ст.' + pTrend + (pLvl === 'ok' ? '' : (mmhg > 768 ? ' · выше нормы' : ' · ниже нормы'));
+          setSig('sig-p', pLvl, pText, pTip, false);
+        } else {
+          setSig('sig-p', 'na', 'Нет данных', 'Давление недоступно', false);
+        }
+
+        /* Максимум вероятности осадков за ближайшие 6 часов.
+           Если часовых данных нет — «Нет данных», а не 0% и не суточный максимум. */
+        var pop6 = null, sum6 = 0;
+        if (hourly && hourly.time && hourly.precipitation_probability) {
+          var hours = upcomingIdx(hourly, off, nowMs, 6);
+          if (hours.length === 6) {
+            var vmax = 0, vcnt = 0;
+            for (var hi = 0; hi < hours.length; hi++) {
+              var ha = hourly.precipitation ? num(hourly.precipitation[hours[hi]]) : NaN;
+              if (isFinite(ha)) sum6 += ha;
+              var hp = num(hourly.precipitation_probability[hours[hi]]);
+              if (!isFinite(hp)) continue;
+              vcnt++;
+              if (hp > vmax) vmax = hp;
+            }
+            if (vcnt === 6) pop6 = Math.round(vmax);
+          }
+        }
+        if (fallNow) {
+          setCls('box-rain', 'box', 'warn');
+          document.getElementById('v-rain').textContent = 'Сейчас';
+          document.getElementById('s-rain').textContent = fallNow === 'snow' ? 'Идёт снег' : 'Идёт дождь';
+        } else if (pop6 !== null) {
+          var maybe = pop6 >= 25 || sum6 >= 0.2;
+          setCls('box-rain', 'box', pop6 > 60 ? 'bad' : (maybe ? 'warn' : 'ok'));
+          document.getElementById('v-rain').textContent = pop6 + '%';
+          document.getElementById('s-rain').textContent = (pop6 > 60 ? 'Высокая' : (maybe ? 'Возможны' : 'Сухо')) + ' · за 6 ч';
+        } else {
+          setCls('box-rain', 'box', 'na');
+          document.getElementById('v-rain').textContent = '--%';
+          document.getElementById('s-rain').textContent = 'Нет данных';
+        }
+
+        if (w.daily && w.daily.sunrise && w.daily.sunrise[0]) {
+          document.getElementById('sun').textContent = '↑ ' + hm(w.daily.sunrise[0]) + ' · ↓ ' + hm(w.daily.sunset[0]);
+        }
+
+        updateRoadBanner(c, w, off, nowMs);
+
+        /* Время в шапке — время данных; у кэша ещё и честный возраст. */
+        document.getElementById('sync').textContent = isStale
+          ? ('кэш ' + fmtTime(savedAt, off) + ' · ' + ageText(nowMs - savedAt))
+          : ('обн. ' + fmtTime(nowMs, off));
+        fitAll();
+        return true;
+      }
+
+      /* Номер последнего запроса по каждому источнику: ответы, пришедшие после
+         более нового запроса, отбрасываются. */
+      var reqSeq = { weather: 0, air: 0, kp: 0 };
+
+      function refresh() {
+        var seqW = ++reqSeq.weather;
+        getJson(
+          'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+          '&wind_speed_unit=ms' +
+          '&current=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,precipitation,snowfall,snow_depth,pressure_msl,wind_speed_10m,wind_gusts_10m,weather_code,visibility' +
+          '&hourly=temperature_2m,precipitation_probability,precipitation,snowfall,snow_depth,weather_code,pressure_msl' +
+          '&past_hours=12&forecast_hours=8' +
+          '&daily=weather_code,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FChisinau' +
+          '&_=' + Date.now(),
+          function (w) {
+            if (seqW !== reqSeq.weather) return;
+            try {
+              saveCache('w_cache_v2', w);
+              applyWeather(w, false);
+            } catch (e) {
+              console.warn('Погода: ошибка обработки ответа', e);
+              document.getElementById('sync').textContent = 'ошибка данных';
+            }
+          },
+          function () {
+            if (seqW !== reqSeq.weather) return;
+            var cached = loadCache('w_cache_v2');
+            var maxAge = 24 * 3600 * 1000;
+            if (cached && cached.d && isFinite(cached.t) && (Date.now() - cached.t) < maxAge) {
+              try {
+                applyWeather(cached.d, true, cached.t);
+              } catch (e) {
+                console.warn('Погода: ошибка обработки кэша', e);
+                document.getElementById('sync').textContent = 'ошибка API';
+              }
+            } else {
+              document.getElementById('sync').textContent = 'ошибка API';
+            }
+          }
+        );
+
+        var seqA = ++reqSeq.air;
+        getJson('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + LAT + '&longitude=' + LON + '&current=european_aqi,pm2_5&_=' + Date.now(),
+          function (a) {
+            if (seqA !== reqSeq.air) return;
+            try {
+              var aqiN = (a && a.current) ? num(a.current.european_aqi) : NaN;
+              if (!isFinite(aqiN)) throw new Error('нет european_aqi');
+              var aqi = Math.round(aqiN);
+              var pmN = (a && a.current) ? num(a.current.pm2_5) : NaN;
+              var pm = isFinite(pmN) ? (' · PM2.5: ' + Math.round(pmN)) : '';
+              var aLvl = aqi > 60 ? 'bad' : (aqi > 40 ? 'warn' : 'ok');
+              var aText = aqi > 80 ? 'Очень плохо' : (aqi > 60 ? 'Плохо' : (aqi > 40 ? 'Умеренно' : (aqi > 20 ? 'Норма' : 'Чисто')));
+              var aTip = 'EAQI: ' + aqi + pm + (aLvl === 'ok' ? '' : ' · лучше проветривать реже');
+              setSig('sig-a', aLvl, aText, aTip, aLvl !== 'ok');
+              fitAll();
+            } catch (e) {
+              console.warn('Воздух: ошибка обработки ответа', e);
+              setSig('sig-a', 'na', 'Нет данных', 'Ошибка API воздуха', false);
+            }
+          },
+          function () {
+            if (seqA !== reqSeq.air) return;
+            setSig('sig-a', 'na', 'Нет данных', 'Нет связи', false);
+          }
+        );
+
+        /* Kp: минутный оценочный индекс NOAA (трёхчасовой отстаёт на часы). */
+        var seqK = ++reqSeq.kp;
+        getJson('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json?_=' + Date.now(),
+          function (s) {
+            if (seqK !== reqSeq.kp) return;
+            try {
+              if (!s || !s.length) throw new Error('пустой ответ');
+              var last = s[s.length - 1];
+              var kp = num(last.estimated_kp);
+              if (!isFinite(kp)) kp = num(last.kp_index);
+              if (!isFinite(kp)) throw new Error('нет Kp');
+              var kpTime = parseUtc(last.time_tag);
+              if (!isFinite(kpTime)) throw new Error('нет времени Kp');
+              if (Date.now() - kpTime > 2 * 3600 * 1000) {
+                setSig('sig-m', 'na', 'Нет данных', 'Kp устарел', false);
+                fitAll();
+                return;
+              }
+              var mLvl = kp >= 5 ? 'bad' : (kp >= 4 ? 'warn' : 'ok');
+              var mText = kp >= 5 ? 'Буря' : (kp >= 4 ? 'Колебания' : 'Тихо');
+              var mTip = 'Kp: ' + kp.toFixed(1) + (kp >= 5 ? ' · слабая геомагнитная буря' : (kp >= 4 ? ' · геомагнитные колебания' : ''));
+              setSig('sig-m', mLvl, mText, mTip, false);
+              fitAll();
+            } catch (e) {
+              console.warn('Kp: ошибка обработки ответа', e);
+              setSig('sig-m', 'na', 'Нет данных', 'Ошибка NOAA', false);
+            }
+          },
+          function () {
+            if (seqK !== reqSeq.kp) return;
+            setSig('sig-m', 'na', 'Нет данных', 'Нет связи', false);
+          }
+        );
+      }
+
+      document.getElementById('btn-dim').onclick = function () {
+        var next = !document.body.classList.contains('dimmed');
+        setDimmed(next);
+        setOverride(next ? 'on' : 'off');
+      };
+      document.getElementById('btn-fs').onclick = function () {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){});
+        else if (document.exitFullscreen) document.exitFullscreen();
+      };
+      document.addEventListener('fullscreenchange', function () {
+        document.getElementById('btn-fs').textContent = document.fullscreenElement ? 'Окно' : 'Экран';
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { applyAutoNightMode(); refresh(); }
+      });
+      window.addEventListener('online', refresh);
+      if (window.ResizeObserver) {
+        new ResizeObserver(fitAll).observe(document.body);
+      } else {
+        window.addEventListener('resize', fitAll);
+      }
+      applyAutoNightMode();
+      initBattery();
+      refresh();
+      setInterval(applyAutoNightMode, 60 * 1000);
+      setInterval(refresh, 30 * 60 * 1000);
+    })();
+  </script>
+</body>
+</html>
