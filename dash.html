@@ -833,7 +833,7 @@
         var tempN = num(c.temperature_2m);
         var temp = isFinite(tempN) ? Math.round(tempN) : NaN;
         var cond = condText(c, hCodeNow);
-        var isFog = cond.indexOf('Туман') === 0 || cond === 'Дымка';
+        var isFog = cond.indexOf('Туман') === 0;
         var codeNow = num(c.weather_code);
         document.body.classList.toggle('warm-ambient', isFinite(temp) && temp >= 12);
         var fallNow = fallingNow(c);
